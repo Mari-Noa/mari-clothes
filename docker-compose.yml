@@ -1,9 +1,26 @@
-# Runs the same images the Pis run: open http://localhost:8080
+# Runs the same images the Pis run: open http://localhost:8080 and sign up with invite code "local".
 # For day-to-day coding, use `uv run uvicorn ... --reload` and `npm run web` instead (see README).
 services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: clothes
+      POSTGRES_USER: clothes
+      POSTGRES_PASSWORD: local-only
+    healthcheck:
+      test: [CMD, pg_isready, -U, clothes, -d, clothes]
+      interval: 2s
+
   api:
     build: services/api
+    environment:
+      DATABASE_URL: postgresql+psycopg://clothes:local-only@postgres:5432/clothes
+      JWT_SECRET: local-only-secret
+      INVITE_CODES: local
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     ports: ["8000:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
 
   web:
     build: apps/mobile

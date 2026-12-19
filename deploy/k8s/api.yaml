@@ -3,6 +3,8 @@ kind: Deployment
 metadata:
   name: api
   labels: {app: api}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"  # after the database migration
 spec:
   replicas: 2
   selector:
@@ -28,6 +30,13 @@ spec:
       containers:
         - name: api
           image: ghcr.io/mari-noa/mari-clothes-api
+          env:
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: database-url}}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: jwt-secret}}
+            - name: INVITE_CODES
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: invite-codes}}
           ports:
             - containerPort: 8000
           readinessProbe:

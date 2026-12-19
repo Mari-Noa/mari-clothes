@@ -5,7 +5,7 @@ One Expo app (web first, iOS and Android later) and a Python FastAPI backend, ru
 
 ```
 apps/mobile/        Expo app (TypeScript). Web build is served by nginx, which also forwards /api to the backend
-services/api/       FastAPI backend (Python), /health and /metrics
+services/api/       FastAPI backend (Python): accounts and profiles, /health, /metrics
 deploy/k8s/         Kubernetes files that Argo CD keeps in sync with the cluster
 deploy/argocd/      The Argo CD Application (applied once by hand)
 .github/workflows/  CI: tests on every PR, arm64 images + deploy on every merge to main
@@ -20,10 +20,11 @@ Backend, reloads when you save:
 ```
 cd services/api
 uv sync
+uv run alembic upgrade head      # creates or updates the local database (a dev.db file)
 uv run uvicorn app.main:app --reload
 ```
 
-Open http://localhost:8000/health and http://localhost:8000/docs.
+Open http://localhost:8000/docs to try every endpoint. Locally the invite code is `dev`.
 
 App, in a second terminal:
 
@@ -33,7 +34,7 @@ npm install
 npm run web
 ```
 
-The page at http://localhost:8081 should say "API is ok". Press `i` or `a` in that terminal for the iOS or Android simulator, or scan the QR code with Expo Go.
+Open http://localhost:8081 and sign up with invite code `dev`. Press `i` or `a` in that terminal for the iOS or Android simulator, or scan the QR code with Expo Go.
 
 Tests and checks (CI runs the same ones):
 
@@ -104,6 +105,30 @@ Argo CD sees that commit and rolls it out. Nothing ever connects into your home 
 
 6. **Check it:** `sudo kubectl -n mari-clothes get pods,ingress`. The ingress shows the address, something like
    `clothes.<your-tailnet>.ts.net`. Open it on your phone over mobile data, then tap Share → Add to Home Screen.
+
+### Accounts: the database and its secrets
+
+Phase 1 added Postgres (`deploy/k8s/postgres.yaml`) and a migration job (`deploy/k8s/migrate.yaml`) that updates the
+tables before each new API version starts. The passwords live in a Secret you create once, by hand, on the k3s
+server Pi. It never goes into Git. Do this **before** you push the Phase 1 code:
+
+```
+PG=$(openssl rand -hex 24)
+read -p "Invite code for your friends: " INVITE
+kubectl -n mari-clothes create secret generic mari-clothes-secrets \
+  --from-literal=postgres-password="$PG" \
+  --from-literal=database-url="postgresql+psycopg://clothes:$PG@postgres:5432/clothes" \
+  --from-literal=jwt-secret="$(openssl rand -hex 32)" \
+  --from-literal=invite-codes="$INVITE"
+unset PG
+```
+
+To change the invite code later (several codes: separate them with commas):
+
+```
+kubectl -n mari-clothes patch secret mari-clothes-secrets -p "{\"stringData\":{\"invite-codes\":\"NEWCODE\"}}"
+kubectl -n mari-clothes rollout restart deploy/api
+```
 
 ### After that
 

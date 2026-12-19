@@ -3,6 +3,8 @@ kind: Kustomization
 namespace: mari-clothes
 resources:
   - namespace.yaml
+  - postgres.yaml
+  - migrate.yaml
   - api.yaml
   - web.yaml
   - ingress.yaml

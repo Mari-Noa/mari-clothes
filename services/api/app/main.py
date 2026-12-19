@@ -1,8 +1,12 @@
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
+
+from app.features.users.routes import router as users_router
+from app.features.users.service import AuthError
 
 
 def create_app() -> FastAPI:
@@ -15,6 +19,12 @@ def create_app() -> FastAPI:
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "version": app.version}
+
+    @app.exception_handler(AuthError)
+    def auth_error(_: Request, exc: AuthError) -> JSONResponse:
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status)
+
+    app.include_router(users_router)
 
     Instrumentator().instrument(app).expose(app, include_in_schema=False)  # serves /metrics
     return app

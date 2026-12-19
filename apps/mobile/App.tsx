@@ -1,33 +1,33 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { getHealth, type Health } from './src/api/client';
+import { getMe, logout, type User } from './src/api/client';
+import { AuthScreen } from './src/features/auth/AuthScreen';
+import { ProfileScreen } from './src/features/settings/ProfileScreen';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
+import { themes, type ThemeName } from './src/theme/themes';
 
-function HomeScreen() {
-  const { theme } = useTheme();
-  const [health, setHealth] = useState<Health | null>(null);
-  const [error, setError] = useState<string | null>(null);
+function Root() {
+  const { theme, setThemeName } = useTheme();
+  // undefined = still checking for a saved login, null = logged out
+  const [user, setUser] = useState<User | null | undefined>(undefined);
 
+  const loadUser = () => getMe().then(setUser, () => setUser(null));
   useEffect(() => {
-    getHealth()
-      .then(setHealth)
-      .catch((e: Error) => setError(e.message));
+    loadUser();
   }, []);
+
+  // The theme lives on the profile, so it follows the user to every device.
+  useEffect(() => {
+    if (user && user.theme in themes) setThemeName(user.theme as ThemeName);
+  }, [user, setThemeName]);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <View style={[styles.card, { backgroundColor: theme.colors.surface, borderRadius: theme.radius }]}>
-        <Text style={[styles.title, { color: theme.colors.text }]}>Mari Clothes</Text>
-        {health && (
-          <Text style={{ color: theme.colors.muted }}>
-            API is {health.status} (version {health.version})
-          </Text>
-        )}
-        {error && <Text style={{ color: theme.colors.danger }}>Can't reach the API: {error}</Text>}
-        {!health && !error && <Text style={{ color: theme.colors.muted }}>Checking the API…</Text>}
-      </View>
+      {user === undefined && <ActivityIndicator color={theme.colors.accent} />}
+      {user === null && <AuthScreen onLoggedIn={loadUser} />}
+      {user && <ProfileScreen user={user} onChange={setUser} onLogout={() => logout().then(() => setUser(null))} />}
       <StatusBar style="auto" />
     </View>
   );
@@ -36,13 +36,11 @@ function HomeScreen() {
 export default function App() {
   return (
     <ThemeProvider>
-      <HomeScreen />
+      <Root />
     </ThemeProvider>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  card: { padding: 24, gap: 8, minWidth: 280 },
-  title: { fontSize: 24, fontWeight: '600' },
 });

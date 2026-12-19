@@ -25,6 +25,9 @@
       "shortName": "Closet",
       "themeColor": "#3B6FE0",
       "backgroundColor": "#F7F7F8"
-    }
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
   }
 }
