@@ -1,0 +1,60 @@
+# The dashboards. Reads from VictoriaMetrics. Admin password: see README.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: grafana
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://grafana-community.github.io/helm-charts
+    chart: grafana
+    targetRevision: 15.5.0
+    helm:
+      valuesObject:
+        persistence:
+          enabled: true
+          size: 1Gi
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {memory: 384Mi}
+        datasources:
+          datasources.yaml:
+            apiVersion: 1
+            datasources:
+              - name: VictoriaMetrics
+                type: prometheus
+                url: http://victoria-metrics:8428
+                access: proxy
+                isDefault: true
+        dashboardProviders:
+          dashboardproviders.yaml:
+            apiVersion: 1
+            providers:
+              - name: default
+                folder: Pis
+                type: file
+                options:
+                  path: /var/lib/grafana/dashboards/default
+        dashboards:
+          default:
+            node-exporter-full:
+              url: https://raw.githubusercontent.com/rfmoz/grafana-dashboards/master/prometheus/node-exporter-full.json
+            kubernetes-global:
+              url: https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/master/dashboards/k8s-views-global.json
+              datasource: [{name: DS_PROMETHEUS, value: VictoriaMetrics}]
+            kubernetes-nodes:
+              url: https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/master/dashboards/k8s-views-nodes.json
+              datasource: [{name: DS_PROMETHEUS, value: VictoriaMetrics}]
+            kubernetes-pods:
+              url: https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/master/dashboards/k8s-views-pods.json
+              datasource: [{name: DS_PROMETHEUS, value: VictoriaMetrics}]
+        testFramework:
+          enabled: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

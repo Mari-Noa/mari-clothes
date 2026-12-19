@@ -1,0 +1,16 @@
+# Private address https://grafana.<your-tailnet>.ts.net: no Funnel, so only your own Tailscale devices can open it.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: grafana
+      port:
+        number: 80
+  tls:
+    - hosts:
+        - grafana

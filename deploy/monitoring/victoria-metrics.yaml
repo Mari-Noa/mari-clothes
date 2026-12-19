@@ -1,0 +1,31 @@
+# Stores the metrics. Every 15s it collects numbers from the Pis, Kubernetes and any pod annotated prometheus.io/scrape (like the API).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: victoria-metrics
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://victoriametrics.github.io/helm-charts
+    chart: victoria-metrics-single
+    targetRevision: 0.53.0
+    helm:
+      valuesObject:
+        server:
+          fullnameOverride: victoria-metrics
+          retentionPeriod: 30d
+          persistentVolume:
+            size: 8Gi
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          scrape:
+            enabled: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

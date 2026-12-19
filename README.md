@@ -58,16 +58,16 @@ Argo CD sees that commit and rolls it out. Nothing ever connects into your home 
    change visibility to Public. Do the same for `mari-clothes-web`. (The images hold no secrets. If you'd rather keep
    them private, create an `imagePullSecret` in the `mari-clothes` namespace instead.)
 
-3. **Let Argo CD read the repo** (only if the repo is private): create a GitHub fine-grained token with read access to
+3. **Let Argo CD read the repo** (skip this while the repo is public): create a GitHub fine-grained token with read access to
    Contents for this repo, then:
 
    ```
    argocd repo add https://github.com/Mari-Noa/mari-clothes.git --username Mari-Noa --password <token>
    ```
 
-4. **Set up Tailscale Funnel** for the free public address:
-   - In the Tailscale admin console, turn on MagicDNS and HTTPS certificates (DNS page).
-   - In the access controls file, add the tags and allow Funnel for them:
+4. **Set up Tailscale Funnel** for the free public address (in the browser, at login.tailscale.com/admin):
+   - **DNS** page: turn on MagicDNS, then click Enable HTTPS.
+   - **Access controls** page: add the tags and allow Funnel for them, then save:
 
      ```json
      "tagOwners": {
@@ -76,31 +76,57 @@ Argo CD sees that commit and rolls it out. Nothing ever connects into your home 
      },
      "nodeAttrs": [
        { "target": ["tag:k8s"], "attr": ["funnel"] }
-     ]
+     ],
      ```
 
-   - Create an OAuth client (Settings → OAuth clients) with Devices Core and Auth Keys write scopes and tag
-     `tag:k8s-operator`, then install the operator:
+   - **Settings → Trust credentials**: add an **OAuth** client with write access to Services, Devices Core and
+     Auth Keys, each with tag `tag:k8s-operator`. Copy the client ID and secret (the secret is shown once).
 
-     ```
-     helm repo add tailscale https://pkgs.tailscale.com/helmcharts && helm repo update
-     helm upgrade --install tailscale-operator tailscale/tailscale-operator \
-       --namespace=tailscale --create-namespace \
-       --set-string oauth.clientId=<id> --set-string oauth.clientSecret=<secret> --wait
-     ```
-
-     Tip: you already run Vault, so later you can store these two values there instead of typing them.
-
-5. **Hand the app to Argo CD:**
+5. **Install the operator and hand the app to Argo CD.** Run these on **one Pi only: the k3s server** (the one where
+   `sudo kubectl get nodes` works). Whatever you install there runs on both Pis.
 
    ```
-   kubectl apply -f deploy/argocd/application.yaml
+   ssh <your-user>@<pi-address>
+   curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash   # only if helm is missing
+
+   read -p "Client ID: " TS_ID; read -s -p "Client secret: " TS_SECRET; echo
+   sudo helm --kubeconfig /etc/rancher/k3s/k3s.yaml repo add tailscale https://pkgs.tailscale.com/helmcharts
+   sudo helm --kubeconfig /etc/rancher/k3s/k3s.yaml repo update
+   sudo helm --kubeconfig /etc/rancher/k3s/k3s.yaml upgrade --install tailscale-operator tailscale/tailscale-operator \
+     --namespace=tailscale --create-namespace \
+     --set-string oauth.clientId="$TS_ID" --set-string oauth.clientSecret="$TS_SECRET" --wait
+   unset TS_SECRET
+
+   sudo kubectl apply -f https://raw.githubusercontent.com/Mari-Noa/mari-clothes/main/deploy/argocd/application.yaml
    ```
 
-6. **Check it:** `kubectl -n mari-clothes get pods,ingress`. The ingress shows the address, something like
+   Tip: you already run Vault, so later you can store the client ID and secret there instead of typing them.
+
+6. **Check it:** `sudo kubectl -n mari-clothes get pods,ingress`. The ingress shows the address, something like
    `clothes.<your-tailnet>.ts.net`. Open it on your phone over mobile data, then tap Share → Add to Home Screen.
 
 ### After that
 
 Every merge to `main` deploys by itself in a few minutes. To roll back, revert the "deploy: …" commit on `main`.
 If `main` is protected, allow GitHub Actions to push to it, or the deploy step will fail.
+
+## Dashboards (Grafana)
+
+`deploy/monitoring` holds four Argo CD apps:
+
+- **VictoriaMetrics** stores the numbers: it collects them every 15 seconds and keeps 30 days
+- **node-exporter** runs on each Pi and reports CPU, memory, disk, network and temperature
+- **kube-state-metrics** reports pods, restarts and deployments
+- **Grafana** draws the dashboards, at a private Tailscale address (no Funnel)
+
+One-time setup, on the k3s server Pi:
+
+```
+kubectl apply -f https://raw.githubusercontent.com/Mari-Noa/mari-clothes/main/deploy/argocd/monitoring.yaml
+kubectl -n monitoring get pods,ingress
+kubectl -n monitoring get secret grafana -o jsonpath='{.data.admin-password}' | base64 -d; echo
+```
+
+Turn Tailscale on on your Mac or phone, open `https://grafana.<your-tailnet>.ts.net`, log in as `admin` with that
+password and change it. The dashboards are under Dashboards → Pis. Your API's request numbers are there too: search
+for the metric `http_requests_total` in Explore.
