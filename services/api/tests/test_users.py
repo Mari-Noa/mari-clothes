@@ -13,7 +13,14 @@ def test_signup_then_see_my_profile(client):
     response = signup(client)
     assert response.status_code == 201
     me = client.get("/me", headers=auth(response.json())).json()
-    assert me == {"id": 1, "email": "noa@example.com", "name": "Noa", "city": None, "theme": "blush", "is_admin": False}
+    assert me == {
+        "id": 1,
+        "email": "noa@example.com",
+        "name": "Noa",
+        "city": None,
+        "theme": "blush",
+        "is_admin": False,
+    }
 
 
 def test_signup_needs_a_valid_invite_code(client):
