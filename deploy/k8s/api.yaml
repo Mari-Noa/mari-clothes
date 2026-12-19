@@ -55,6 +55,11 @@ spec:
               valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: s3-access-key}}
             - name: S3_SECRET_KEY
               valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: s3-secret-key}}
+            # Notifications. optional: the app runs without them until you create the push secret.
+            - name: VAPID_PRIVATE_KEY
+              valueFrom: {secretKeyRef: {name: mari-clothes-push, key: vapid-private-key, optional: true}}
+            - name: VAPID_PUBLIC_KEY
+              valueFrom: {secretKeyRef: {name: mari-clothes-push, key: vapid-public-key, optional: true}}
           ports:
             - containerPort: 8000
           readinessProbe:

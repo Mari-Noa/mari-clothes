@@ -10,6 +10,7 @@ resources:
   - worker.yaml
   - web.yaml
   - ingress.yaml
+  - backup.yaml
 # CI rewrites newTag after every merge to main; Argo CD then rolls out the new version.
 images:
   - name: ghcr.io/mari-noa/mari-clothes-api

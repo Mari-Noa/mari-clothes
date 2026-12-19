@@ -7,6 +7,7 @@ from app import settings
 from app.features.closet import models as closet_models  # noqa: F401  (registers the tables)
 from app.features.friends import models as friend_models  # noqa: F401
 from app.features.outfits import models as outfit_models  # noqa: F401
+from app.features.push import models as push_models  # noqa: F401
 from app.features.users import models  # noqa: F401
 from app.infra.db import Base
 

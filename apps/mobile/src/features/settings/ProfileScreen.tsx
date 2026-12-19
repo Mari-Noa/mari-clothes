@@ -5,6 +5,7 @@ import { updateMe, type User } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { themes, type ThemeName } from '../../theme/themes';
 import { Button, Display, FadeIn, Field, Kicker, Text, useToast } from '../../ui';
+import { MorningCard } from './MorningCard';
 
 const names = Object.keys(themes) as ThemeName[];
 
@@ -110,6 +111,7 @@ export function ProfileScreen({
         </Text>
       )}
       <Button title="Save" onPress={save} />
+      <MorningCard />
       <Button quiet title="Log out" onPress={onLogout} />
     </ScrollView>
   );

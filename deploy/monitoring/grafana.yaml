@@ -21,6 +21,132 @@ spec:
             memory: 128Mi
           limits:
             memory: 384Mi
+        # Alerts go to the free ntfy app on your phone. The topic name is in the grafana-ntfy Secret (see README).
+        envValueFrom:
+          NTFY_TOPIC:
+            secretKeyRef: {name: grafana-ntfy, key: topic, optional: true}
+        alerting:
+          contactpoints.yaml:
+            apiVersion: 1
+            contactPoints:
+              - orgId: 1
+                name: phone
+                receivers:
+                  - uid: ntfy
+                    type: webhook
+                    settings:
+                      url: https://ntfy.sh/${NTFY_TOPIC}?template=grafana  # ntfy turns Grafana's message into a short one
+          policies.yaml:
+            apiVersion: 1
+            policies:
+              - orgId: 1
+                receiver: phone
+                group_by: [alertname]
+                repeat_interval: 12h
+          rules.yaml:
+            apiVersion: 1
+            groups:
+              - orgId: 1
+                name: mari-clothes
+                folder: Alerts
+                interval: 1m
+                rules:
+                  - uid: app-down
+                    title: Closet app is down
+                    condition: C
+                    for: 5m
+                    noDataState: OK
+                    execErrState: OK
+                    annotations:
+                      summary: "No api pod is running, so the app is offline."
+                    data:
+                      - refId: A
+                        datasourceUid: victoriametrics
+                        relativeTimeRange: {from: 600, to: 0}
+                        model:
+                          refId: A
+                          instant: true
+                          expr: 'sum(kube_deployment_status_replicas_available{namespace="mari-clothes",deployment="api"}) or vector(0)'
+                      - refId: C
+                        datasourceUid: __expr__
+                        model:
+                          refId: C
+                          type: threshold
+                          expression: A
+                          conditions:
+                            - evaluator: {type: lt, params: [1]}
+                  - uid: pi-down
+                    title: A Pi is down
+                    condition: C
+                    for: 5m
+                    noDataState: OK
+                    execErrState: OK
+                    annotations:
+                      summary: "A Pi stopped answering Kubernetes. Check its power and network."
+                    data:
+                      - refId: A
+                        datasourceUid: victoriametrics
+                        relativeTimeRange: {from: 600, to: 0}
+                        model:
+                          refId: A
+                          instant: true
+                          expr: 'kube_node_status_condition{condition="Ready",status="true"}'
+                      - refId: C
+                        datasourceUid: __expr__
+                        model:
+                          refId: C
+                          type: threshold
+                          expression: A
+                          conditions:
+                            - evaluator: {type: lt, params: [1]}
+                  - uid: disk-full
+                    title: Disk almost full
+                    condition: C
+                    for: 15m
+                    noDataState: OK
+                    execErrState: OK
+                    annotations:
+                      summary: "A disk on a Pi is over 85% full."
+                    data:
+                      - refId: A
+                        datasourceUid: victoriametrics
+                        relativeTimeRange: {from: 600, to: 0}
+                        model:
+                          refId: A
+                          instant: true
+                          expr: 'max by (instance, mountpoint) (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs|vfat|exfat"} / node_filesystem_size_bytes{fstype=~"ext4|xfs|btrfs|vfat|exfat"})'
+                      - refId: C
+                        datasourceUid: __expr__
+                        model:
+                          refId: C
+                          type: threshold
+                          expression: A
+                          conditions:
+                            - evaluator: {type: gt, params: [0.85]}
+                  - uid: backup-old
+                    title: No database backup for 2 days
+                    condition: C
+                    for: 1h
+                    noDataState: OK
+                    execErrState: OK
+                    annotations:
+                      summary: "The nightly database backup has not worked for 2 days."
+                    data:
+                      - refId: A
+                        datasourceUid: victoriametrics
+                        relativeTimeRange: {from: 600, to: 0}
+                        model:
+                          refId: A
+                          instant: true
+                          expr: 'time() - max(kube_cronjob_status_last_successful_time{namespace="mari-clothes",cronjob="db-backup"})'
+                      - refId: C
+                        datasourceUid: __expr__
+                        model:
+                          refId: C
+                          type: threshold
+                          expression: A
+                          conditions:
+                            - evaluator: {type: gt, params: [172800]}
         datasources:
           datasources.yaml:
             apiVersion: 1

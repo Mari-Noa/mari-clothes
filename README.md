@@ -162,6 +162,27 @@ Postgres, Redis (the task queue) and Garage (the photo store) live on Pi 1's USB
 
 The **Mari Clothes: Storage** dashboard in Grafana shows the USB drive, photo and database sizes, and the photo queue.
 
+### Phase 7: notifications, backups and alerts
+
+1. **Morning outfit notifications.** Make the key pair once, inside the running api pod, and keep it as a secret:
+   ```sh
+   kubectl -n mari-clothes exec deploy/api -- python -m app.features.push.keys
+   kubectl -n mari-clothes create secret generic mari-clothes-push \
+     --from-literal=vapid-private-key=PASTE --from-literal=vapid-public-key=PASTE
+   kubectl -n mari-clothes rollout restart deploy/api deploy/worker
+   ```
+   Then on the Me tab: Turn on, Send a test. On iPhone, add the app to the Home Screen first.
+2. **Alerts.** Install the free ntfy app on your phone and subscribe to a topic name nobody can guess
+   (anyone who knows it can read it), e.g. `mari-` plus random letters. Then:
+   ```sh
+   kubectl -n monitoring create secret generic grafana-ntfy --from-literal=topic=YOUR-TOPIC
+   kubectl -n monitoring rollout restart deploy/grafana
+   ```
+   Grafana then warns you when the app is down, a Pi is down, a disk is over 85% full or the backup is 2 days late.
+3. **Backups** need nothing: every night at 3:00 the database is copied to `/var/backups/mari-clothes` on the Pi
+   that doesn't run Postgres. How to restore is at the top of `deploy/k8s/backup.yaml`.
+   Try one now: `kubectl -n mari-clothes create job --from=cronjob/db-backup backup-test`.
+
 ### After that
 
 Every merge to `main` deploys by itself in a few minutes. To roll back, revert the "deploy: …" commit on `main`.

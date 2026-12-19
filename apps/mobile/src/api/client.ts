@@ -176,3 +176,32 @@ export type Weather = { city: string; high: number; low: number; rain: number; s
 /** Outfit of the day: ideas for the weather in the profile's city (weather is null without a city). */
 export const getToday = (count = 3) =>
   authed<{ weather: Weather | null; ideas: Suggestion[] }>(`/outfits/today?count=${count}`);
+
+// Morning outfit notifications (web push). Phones: Android in Chrome, iPhone only once added to the Home Screen.
+export const pushSupported = () =>
+  typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+async function pushSubscription() {
+  const registration = await navigator.serviceWorker.ready;
+  return { registration, subscription: await registration.pushManager.getSubscription() };
+}
+export const isPushOn = async () => pushSupported() && Boolean((await pushSubscription()).subscription);
+
+/** Asks the phone for permission, then tells the server where to send. Throws with a message to show. */
+export async function turnOnPush() {
+  const { public_key } = await request<{ public_key: string }>('/push/key');
+  if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notifications are blocked in settings');
+  const { registration } = await pushSubscription();
+  const key = Uint8Array.from(atob(public_key.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0));
+  const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  await authed<void>('/push/subscriptions', 'POST', subscription.toJSON());
+}
+
+export async function turnOffPush() {
+  const { subscription } = await pushSubscription();
+  if (!subscription) return;
+  await authed<void>(`/push/subscriptions?endpoint=${encodeURIComponent(subscription.endpoint)}`, 'DELETE');
+  await subscription.unsubscribe();
+}
+
+export const testPush = () => authed<{ sent: number }>('/push/test', 'POST');

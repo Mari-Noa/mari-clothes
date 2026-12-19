@@ -8,6 +8,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from app.features.closet.routes import router as closet_router
 from app.features.friends.routes import router as friends_router
 from app.features.outfits.routes import router as outfits_router
+from app.features.push.routes import router as push_router
 from app.features.users.routes import router as users_router
 from app.features.users.service import AuthError
 from app.infra import metrics  # noqa: F401  (registers the closet numbers on /metrics)
@@ -32,6 +33,7 @@ def create_app() -> FastAPI:
     app.include_router(closet_router)
     app.include_router(outfits_router)
     app.include_router(friends_router)
+    app.include_router(push_router)
 
     Instrumentator().instrument(app).expose(app, include_in_schema=False)  # serves /metrics
     return app

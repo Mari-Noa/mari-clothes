@@ -26,4 +26,9 @@ PHOTO_DIR = os.getenv("PHOTO_DIR", "./photos")
 
 # The background-removal model file; the Docker image downloads it. Missing file = photos keep their background.
 CUTOUT_MODEL = os.getenv("CUTOUT_MODEL", "./models/silueta.onnx")
+# Web push (morning outfit). Make the pair with: python -m app.features.push.keys. Empty = notifications off.
+VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
+VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
+VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:noreply@mari-clothes.app")  # push services want a contact
+
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # nginx allows 10 MB too

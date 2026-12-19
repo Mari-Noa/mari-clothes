@@ -11,6 +11,7 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
 )
 
-# Registers the closet tasks, and the user tables their items point at.
+# Registers the tasks (photos, morning outfits) and the tables they use.
 import app.features.closet.tasks
+import app.features.push.tasks
 import app.features.users.models  # noqa: F401

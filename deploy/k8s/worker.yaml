@@ -9,6 +9,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "2"  # after the api, which migrates the database
 spec:
   replicas: 1
+  strategy: {type: Recreate}  # never two clocks at once, or the morning message goes out twice
   selector:
     matchLabels: {app: worker}
   template:
@@ -21,7 +22,8 @@ spec:
       containers:
         - name: worker
           image: ghcr.io/mari-noa/mari-clothes-api
-          command: [celery, -A, app.worker, worker, --concurrency, "1", --loglevel, info]
+          # -B also runs the clock (Celery Beat) that starts the 7:30 morning outfit job. Fine with one replica only.
+          command: [celery, -A, app.worker, worker, -B, --schedule, /tmp/beat-schedule, --concurrency, "1", --loglevel, info]
           env:
             - name: DATABASE_URL
               valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: database-url}}
@@ -33,6 +35,11 @@ spec:
               valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: s3-access-key}}
             - name: S3_SECRET_KEY
               valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: s3-secret-key}}
+            # Notifications. optional: the app runs without them until you create the push secret.
+            - name: VAPID_PRIVATE_KEY
+              valueFrom: {secretKeyRef: {name: mari-clothes-push, key: vapid-private-key, optional: true}}
+            - name: VAPID_PUBLIC_KEY
+              valueFrom: {secretKeyRef: {name: mari-clothes-push, key: vapid-public-key, optional: true}}
           resources:
             requests: {cpu: 50m, memory: 256Mi}
             limits: {memory: 768Mi}  # the background-removal model needs ~300 MB while it works
