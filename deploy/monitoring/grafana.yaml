@@ -20,7 +20,17 @@ spec:
             cpu: 50m
             memory: 128Mi
           limits:
-            memory: 384Mi
+            memory: 320Mi
+        # Grafana is written in Go, which keeps freed memory until it gets close to a limit. GOMEMLIMIT tells it to
+        # clean up at ~220 MiB instead of growing toward the pod limit. The rest turns off things that run in the
+        # background and use memory: downloading extra plugins at start, and checking the internet for updates.
+        env:
+          GOMEMLIMIT: 220MiB
+          GF_PLUGINS_PREINSTALL_DISABLED: "true"
+          GF_ANALYTICS_REPORTING_ENABLED: "false"
+          GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+          GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+          GF_NEWS_NEWS_FEED_ENABLED: "false"
         # Alerts go to the free ntfy app on your phone. The topic name is in the grafana-ntfy Secret (see README).
         envValueFrom:
           NTFY_TOPIC:
