@@ -16,39 +16,791 @@ spec:
           enabled: true
           size: 1Gi
         resources:
-          requests: {cpu: 50m, memory: 128Mi}
-          limits: {memory: 384Mi}
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 384Mi
         datasources:
           datasources.yaml:
             apiVersion: 1
+            # Re-create it so the fixed uid below (used by the custom dashboard) takes effect.
+            deleteDatasources:
+            - name: VictoriaMetrics
+              orgId: 1
             datasources:
-              - name: VictoriaMetrics
-                type: prometheus
-                url: http://victoria-metrics:8428
-                access: proxy
-                isDefault: true
+            - name: VictoriaMetrics
+              type: prometheus
+              url: http://victoria-metrics:8428
+              access: proxy
+              isDefault: true
+              uid: victoriametrics
         dashboardProviders:
           dashboardproviders.yaml:
             apiVersion: 1
             providers:
-              - name: default
-                folder: Pis
-                type: file
-                options:
-                  path: /var/lib/grafana/dashboards/default
+            - name: default
+              folder: Pis
+              type: file
+              options:
+                path: /var/lib/grafana/dashboards/default
         dashboards:
           default:
+            mari-overview:
+              json: |+
+                {
+                 "title": "Mari Clothes: cluster overview",
+                 "uid": "mari-overview",
+                 "schemaVersion": 39,
+                 "editable": true,
+                 "time": {
+                  "from": "now-6h",
+                  "to": "now"
+                 },
+                 "refresh": "30s",
+                 "tags": [
+                  "mari-clothes"
+                 ],
+                 "templating": {
+                  "list": [
+                   {
+                    "name": "namespace",
+                    "label": "Namespace",
+                    "type": "query",
+                    "datasource": {
+                     "type": "prometheus",
+                     "uid": "victoriametrics"
+                    },
+                    "query": {
+                     "query": "label_values(kube_pod_info, namespace)",
+                     "refId": "ns"
+                    },
+                    "definition": "label_values(kube_pod_info, namespace)",
+                    "includeAll": true,
+                    "multi": true,
+                    "current": {
+                     "text": "All",
+                     "value": "$__all"
+                    },
+                    "allValue": ".*",
+                    "refresh": 2,
+                    "sort": 1
+                   }
+                  ]
+                 },
+                 "panels": [
+                  {
+                   "id": 1,
+                   "type": "row",
+                   "title": "Raspberry Pis",
+                   "collapsed": false,
+                   "gridPos": {
+                    "x": 0,
+                    "y": 0,
+                    "w": 24,
+                    "h": 1
+                   },
+                   "panels": []
+                  },
+                  {
+                   "id": 2,
+                   "title": "CPU used",
+                   "type": "gauge",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 1,
+                    "w": 6,
+                    "h": 6
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "100 * (1 - avg by (node) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))",
+                     "legendFormat": "{{node}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "percent",
+                     "min": 0,
+                     "max": 100,
+                     "thresholds": {
+                      "mode": "absolute",
+                      "steps": [
+                       {
+                        "color": "green",
+                        "value": null
+                       },
+                       {
+                        "color": "orange",
+                        "value": 70
+                       },
+                       {
+                        "color": "red",
+                        "value": 90
+                       }
+                      ]
+                     }
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 3,
+                   "title": "RAM used",
+                   "type": "gauge",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 6,
+                    "y": 1,
+                    "w": 6,
+                    "h": 6
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "100 * (1 - sum by (node) (node_memory_MemAvailable_bytes) / sum by (node) (node_memory_MemTotal_bytes))",
+                     "legendFormat": "{{node}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "percent",
+                     "min": 0,
+                     "max": 100,
+                     "thresholds": {
+                      "mode": "absolute",
+                      "steps": [
+                       {
+                        "color": "green",
+                        "value": null
+                       },
+                       {
+                        "color": "orange",
+                        "value": 70
+                       },
+                       {
+                        "color": "red",
+                        "value": 90
+                       }
+                      ]
+                     }
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 4,
+                   "title": "Disk used (/)",
+                   "type": "gauge",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 12,
+                    "y": 1,
+                    "w": 6,
+                    "h": 6
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "100 * (1 - sum by (node) (node_filesystem_avail_bytes{mountpoint=\"/\"}) / sum by (node) (node_filesystem_size_bytes{mountpoint=\"/\"}))",
+                     "legendFormat": "{{node}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "percent",
+                     "min": 0,
+                     "max": 100,
+                     "thresholds": {
+                      "mode": "absolute",
+                      "steps": [
+                       {
+                        "color": "green",
+                        "value": null
+                       },
+                       {
+                        "color": "orange",
+                        "value": 70
+                       },
+                       {
+                        "color": "red",
+                        "value": 90
+                       }
+                      ]
+                     }
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 5,
+                   "title": "Temperature",
+                   "type": "gauge",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 18,
+                    "y": 1,
+                    "w": 6,
+                    "h": 6
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max by (node) (node_thermal_zone_temp)",
+                     "legendFormat": "{{node}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "celsius",
+                     "min": 30,
+                     "max": 90,
+                     "thresholds": {
+                      "mode": "absolute",
+                      "steps": [
+                       {
+                        "color": "green",
+                        "value": null
+                       },
+                       {
+                        "color": "orange",
+                        "value": 70
+                       },
+                       {
+                        "color": "red",
+                        "value": 80
+                       }
+                      ]
+                     }
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 6,
+                   "title": "CPU over time",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 7,
+                    "w": 8,
+                    "h": 8
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "100 * (1 - avg by (node) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))",
+                     "legendFormat": "{{node}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "percent",
+                     "min": 0,
+                     "max": 100
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  },
+                  {
+                   "id": 7,
+                   "title": "RAM used over time",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 8,
+                    "y": 7,
+                    "w": 8,
+                    "h": 8
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sum by (node) (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes)",
+                     "legendFormat": "{{node}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "bytes"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  },
+                  {
+                   "id": 8,
+                   "title": "Free disk (/)",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 16,
+                    "y": 7,
+                    "w": 8,
+                    "h": 8
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sum by (node) (node_filesystem_avail_bytes{mountpoint=\"/\"})",
+                     "legendFormat": "{{node}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "bytes"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  },
+                  {
+                   "id": 9,
+                   "type": "row",
+                   "title": "Deployments and pods",
+                   "collapsed": false,
+                   "gridPos": {
+                    "x": 0,
+                    "y": 15,
+                    "w": 24,
+                    "h": 1
+                   },
+                   "panels": []
+                  },
+                  {
+                   "id": 10,
+                   "title": "Deployments: ready / wanted",
+                   "type": "table",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 16,
+                    "w": 8,
+                    "h": 9
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "kube_deployment_status_replicas_available{namespace=~\"$namespace\"}",
+                     "legendFormat": "ready",
+                     "instant": true,
+                     "format": "table"
+                    },
+                    {
+                     "refId": "B",
+                     "expr": "kube_deployment_spec_replicas{namespace=~\"$namespace\"}",
+                     "legendFormat": "wanted",
+                     "instant": true,
+                     "format": "table"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {},
+                    "overrides": []
+                   },
+                   "options": {},
+                   "transformations": [
+                    {
+                     "id": "joinByField",
+                     "options": {
+                      "byField": "deployment",
+                      "mode": "outer"
+                     }
+                    },
+                    {
+                     "id": "organize",
+                     "options": {
+                      "excludeByName": {
+                       "Time": true,
+                       "Time 1": true,
+                       "Time 2": true
+                      },
+                      "renameByName": {
+                       "Value #A": "Ready",
+                       "Value #B": "Wanted"
+                      },
+                      "indexByName": {}
+                     }
+                    },
+                    {
+                     "id": "filterFieldsByName",
+                     "options": {
+                      "include": {
+                       "names": [
+                        "deployment",
+                        "Ready",
+                        "Wanted"
+                       ]
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "id": 11,
+                   "title": "Pod restarts",
+                   "type": "table",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 8,
+                    "y": 16,
+                    "w": 8,
+                    "h": 9
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sum by (namespace, pod) (kube_pod_container_status_restarts_total{namespace=~\"$namespace\"})",
+                     "legendFormat": "",
+                     "instant": true,
+                     "format": "table"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {},
+                    "overrides": []
+                   },
+                   "options": {},
+                   "transformations": [
+                    {
+                     "id": "organize",
+                     "options": {
+                      "excludeByName": {
+                       "Time": true
+                      },
+                      "renameByName": {
+                       "Value": "Restarts"
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  {
+                   "id": 12,
+                   "title": "Pods per Pi",
+                   "type": "bargauge",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 16,
+                    "y": 16,
+                    "w": 8,
+                    "h": 9
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "count by (node) (kube_pod_info{namespace=~\"$namespace\"})",
+                     "legendFormat": "{{node}}",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {},
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 13,
+                   "title": "CPU per pod",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 25,
+                    "w": 12,
+                    "h": 9
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{container!=\"\", pod!=\"\", namespace=~\"$namespace\"}[5m]))",
+                     "legendFormat": "{{pod}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "cores"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  },
+                  {
+                   "id": 14,
+                   "title": "RAM per pod",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 12,
+                    "y": 25,
+                    "w": 12,
+                    "h": 9
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sum by (pod) (container_memory_working_set_bytes{container!=\"\", pod!=\"\", namespace=~\"$namespace\"})",
+                     "legendFormat": "{{pod}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "bytes"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  },
+                  {
+                   "id": 15,
+                   "type": "row",
+                   "title": "Mari Clothes app",
+                   "collapsed": false,
+                   "gridPos": {
+                    "x": 0,
+                    "y": 34,
+                    "w": 24,
+                    "h": 1
+                   },
+                   "panels": []
+                  },
+                  {
+                   "id": 16,
+                   "title": "Visits, last 24h",
+                   "type": "stat",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 35,
+                    "w": 6,
+                    "h": 6
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sum(increase(http_requests_total{namespace=\"mari-clothes\", handler!~\"/health|/metrics\"}[24h]))",
+                     "legendFormat": "",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "short"
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 17,
+                   "title": "Errors (5xx), last 24h",
+                   "type": "stat",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 6,
+                    "y": 35,
+                    "w": 6,
+                    "h": 6
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sum(increase(http_requests_total{namespace=\"mari-clothes\", handler!~\"/health|/metrics\", status=\"5xx\"}[24h])) or vector(0)",
+                     "legendFormat": "",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "short",
+                     "thresholds": {
+                      "mode": "absolute",
+                      "steps": [
+                       {
+                        "color": "green",
+                        "value": null
+                       },
+                       {
+                        "color": "red",
+                        "value": 1
+                       }
+                      ]
+                     }
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 18,
+                   "title": "Response time (95% of requests faster than)",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 12,
+                    "y": 35,
+                    "w": 12,
+                    "h": 6
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace=\"mari-clothes\", handler!~\"/health|/metrics\"}[5m])))",
+                     "legendFormat": "p95"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "s"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  },
+                  {
+                   "id": 19,
+                   "title": "Requests per minute, by route",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 41,
+                    "w": 24,
+                    "h": 8
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sum by (handler) (rate(http_requests_total{namespace=\"mari-clothes\", handler!~\"/health|/metrics\"}[5m])) * 60",
+                     "legendFormat": "{{handler}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "short"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  }
+                 ]
+                }
+
             node-exporter-full:
               url: https://raw.githubusercontent.com/rfmoz/grafana-dashboards/master/prometheus/node-exporter-full.json
-            kubernetes-global:
-              url: https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/master/dashboards/k8s-views-global.json
-              datasource: [{name: DS_PROMETHEUS, value: VictoriaMetrics}]
-            kubernetes-nodes:
-              url: https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/master/dashboards/k8s-views-nodes.json
-              datasource: [{name: DS_PROMETHEUS, value: VictoriaMetrics}]
-            kubernetes-pods:
-              url: https://raw.githubusercontent.com/dotdc/grafana-dashboards-kubernetes/master/dashboards/k8s-views-pods.json
-              datasource: [{name: DS_PROMETHEUS, value: VictoriaMetrics}]
         testFramework:
           enabled: false
   destination:

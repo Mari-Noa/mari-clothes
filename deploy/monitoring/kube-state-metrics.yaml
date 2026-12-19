@@ -13,8 +13,14 @@ spec:
     helm:
       valuesObject:
         resources:
-          requests: {cpu: 10m, memory: 48Mi}
-          limits: {memory: 128Mi}
+          requests:
+            cpu: 10m
+            memory: 48Mi
+          limits:
+            memory: 128Mi
+        service:
+          annotations:
+            prometheus.io/port: '8080'
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
