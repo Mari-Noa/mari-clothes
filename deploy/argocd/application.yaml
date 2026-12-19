@@ -1,0 +1,22 @@
+# Apply once by hand: kubectl apply -f deploy/argocd/application.yaml
+# After that Argo CD watches deploy/k8s on main and keeps the cluster in sync with it.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mari-clothes
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Mari-Noa/mari-clothes.git
+    targetRevision: main
+    path: deploy/k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: mari-clothes
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

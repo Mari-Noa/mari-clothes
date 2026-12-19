@@ -1,0 +1,13 @@
+# Runs the same images the Pis run: open http://localhost:8080
+# For day-to-day coding, use `uv run uvicorn ... --reload` and `npm run web` instead (see README).
+services:
+  api:
+    build: services/api
+    ports: ["8000:8000"]
+
+  web:
+    build: apps/mobile
+    environment:
+      API_UPSTREAM: api:8000
+    ports: ["8080:8080"]
+    depends_on: [api]

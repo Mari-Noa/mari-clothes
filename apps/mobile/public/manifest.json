@@ -1,0 +1,9 @@
+{
+  "name": "Mari Clothes",
+  "short_name": "Closet",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F7F8",
+  "theme_color": "#3B6FE0",
+  "icons": [{ "src": "/icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }]
+}
