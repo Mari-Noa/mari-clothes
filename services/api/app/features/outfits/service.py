@@ -1,4 +1,5 @@
 import random
+from collections.abc import Callable
 from datetime import date
 
 from app.features.closet.models import Item
@@ -6,27 +7,58 @@ from app.features.closet.service import to_out
 from app.features.outfits import suggest
 from app.features.outfits.models import Outfit
 from app.features.outfits.repository import OutfitRepository
-from app.features.outfits.schemas import OutfitIn, OutfitOut, OutfitPatch, SuggestionOut
+from app.features.outfits.schemas import OutfitIn, OutfitOut, OutfitPatch, SuggestionOut, TodayOut, WeatherOut
+from app.features.users.models import User
 from app.features.users.service import AuthError
+from app.infra import weather
 from app.infra.metrics import SUGGESTIONS
 
 
 class OutfitService:
-    """Outfit rules. The random source and today's date are handed in, so tests get the same answer every run."""
+    """Outfit rules. The random source, today's date and the weather are handed in, so tests are repeatable."""
 
-    def __init__(self, repo: OutfitRepository, rng: random.Random | None = None, today: date | None = None):
+    def __init__(
+        self,
+        repo: OutfitRepository,
+        rng: random.Random | None = None,
+        today: date | None = None,
+        forecast: Callable[[str], weather.Weather | None] = weather.today,
+    ):
         self.repo, self.rng, self.today = repo, rng or random.Random(), today or date.today()
+        self.forecast = forecast
 
-    def suggestions(
-        self, user_id: int, tag: str | None, item_id: int | None, count: int
-    ) -> list[SuggestionOut]:
+    def _closet(self, user_id: int) -> tuple[list[Item], dict[int, str]]:
+        """The user's items, and the outfit slot of each one that can be in an outfit."""
         items = self.repo.items(user_id)
         names = self.repo.section_names(user_id)
-        slot_of = {
+        return items, {
             i.id: suggest.SLOTS[names[i.section_id]]
             for i in items
             if names.get(i.section_id) in suggest.SLOTS
         }
+
+    def _ideas(
+        self, items: list[Item], slot_of: dict[int, str], request: suggest.Request
+    ) -> list[SuggestionOut]:
+        return [
+            SuggestionOut(items=[to_out(i) for i in s.items], reason=s.reason)
+            for s in suggest.suggest(items, slot_of, request, self.rng)
+        ]
+
+    def today_ideas(self, user: User, count: int) -> TodayOut:
+        """Outfits for today's weather in the user's city, or for the season when there's no forecast."""
+        forecast = self.forecast(user.city) if user.city else None
+        request = suggest.Request(seasons=(suggest.season_of(self.today),), weather=forecast, count=count)
+        SUGGESTIONS.labels(kind="weather").inc()
+        return TodayOut(
+            weather=WeatherOut(**vars(forecast), feel=forecast.feel) if forecast else None,
+            ideas=self._ideas(*self._closet(user.id), request),
+        )
+
+    def suggestions(
+        self, user_id: int, tag: str | None, item_id: int | None, count: int
+    ) -> list[SuggestionOut]:
+        items, slot_of = self._closet(user_id)
         locked = next((i for i in items if i.id == item_id), None) if item_id else None
         if item_id and not locked:
             raise AuthError(404, "Item not found")
@@ -34,12 +66,11 @@ class OutfitService:
             raise AuthError(
                 422, "Outfits are built from tops, bottoms, dresses, shoes, coats, bags and jewelry"
             )
-        request = suggest.Request(tag=tag, season=suggest.season_of(self.today), locked=locked, count=count)
+        request = suggest.Request(
+            tag=tag, seasons=(suggest.season_of(self.today),), locked=locked, count=count
+        )
         SUGGESTIONS.labels(kind="item" if locked else "occasion" if tag else "general").inc()
-        return [
-            SuggestionOut(items=[to_out(i) for i in s.items], reason=s.reason)
-            for s in suggest.suggest(items, slot_of, request, self.rng)
-        ]
+        return self._ideas(items, slot_of, request)
 
     def _out(self, outfit: Outfit, items: dict[int, Item]) -> OutfitOut:
         return OutfitOut(

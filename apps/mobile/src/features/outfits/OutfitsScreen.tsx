@@ -6,15 +6,26 @@ import {
   getOptions,
   getOutfits,
   getSuggestions,
+  getToday,
   saveOutfit,
   updateOutfit,
   wearOutfit,
   type Outfit,
   type Suggestion,
+  type Weather,
 } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Chip, ChipRow, Display, FadeIn, Kicker, Text, label, useToast } from '../../ui';
 import { OutfitCard } from './OutfitCard';
+
+const SKY: Record<string, string> = {
+  sunny: '☀️',
+  'partly cloudy': '⛅',
+  foggy: '🌫️',
+  rainy: '🌧️',
+  snowy: '❄️',
+  stormy: '⛈️',
+};
 
 /** Outfit ideas from your closet, for any day or an occasion, and the outfits you saved. */
 export function OutfitsScreen() {
@@ -24,13 +35,16 @@ export function OutfitsScreen() {
   const [tags, setTags] = useState<string[]>([]);
   const [tag, setTag] = useState<string | undefined>(undefined);
   const [ideas, setIdeas] = useState<Suggestion[] | null>(null);
+  const [weather, setWeather] = useState<Weather | null | undefined>(undefined);
   const [saved, setSaved] = useState<Outfit[]>([]);
   const [deleting, setDeleting] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const shuffle = useCallback(() => {
     setIdeas(null);
-    getSuggestions({ tag, count: 4 }).then(setIdeas, (e: Error) => setError(e.message));
+    const fail = (e: Error) => setError(e.message);
+    if (tag) getSuggestions({ tag, count: 4 }).then(setIdeas, fail);
+    else getToday(4).then((t) => (setWeather(t.weather), setIdeas(t.ideas)), fail);
   }, [tag]);
   const loadSaved = () => getOutfits().then(setSaved, () => {});
 
@@ -75,6 +89,22 @@ export function OutfitsScreen() {
           <Chip key={t} label={label(t)} selected={tag === t} onPress={() => setTag(tag === t ? undefined : t)} />
         ))}
       </ChipRow>
+
+      {!tag && weather && (
+        <FadeIn style={[styles.weather, { backgroundColor: c.soft, borderRadius: theme.radius }]}>
+          <Text style={styles.sky}>{SKY[weather.sky] ?? '🌤️'}</Text>
+          <View style={styles.grow}>
+            <Display size={30}>{Math.round(weather.high)}°</Display>
+            <Text style={{ color: c.muted }}>
+              {weather.city} · {weather.sky}, feels {weather.feel}
+              {weather.rain >= 30 ? ` · ${weather.rain}% rain` : ''}
+            </Text>
+          </View>
+        </FadeIn>
+      )}
+      {!tag && weather === null && (
+        <Text style={{ color: c.muted }}>Add your city on the Me tab and these ideas will follow the weather.</Text>
+      )}
 
       <View style={styles.rowBetween}>
         <Display size={22}>{tag ? `For ${tag}` : 'For today'}</Display>
@@ -150,6 +180,9 @@ export function OutfitsScreen() {
 }
 
 const styles = StyleSheet.create({
+  weather: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 },
+  sky: { fontSize: 40 },
+  grow: { flex: 1 },
   screen: { gap: 18, paddingBottom: 32 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   empty: { padding: 20, gap: 8 },

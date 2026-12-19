@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.features.closet.schemas import Tag
 from app.features.outfits.repository import OutfitRepository
-from app.features.outfits.schemas import OutfitIn, OutfitOut, OutfitPatch, SuggestionOut
+from app.features.outfits.schemas import OutfitIn, OutfitOut, OutfitPatch, SuggestionOut, TodayOut
 from app.features.outfits.service import OutfitService
 from app.features.users.routes import CurrentUser
 from app.infra.db import get_db
@@ -30,6 +30,12 @@ def suggestions(
 ) -> list[SuggestionOut]:
     """Outfit ideas: general, for an occasion (tag), or built around one item (item_id)."""
     return service.suggestions(user.id, tag, item_id, count)
+
+
+@router.get("/outfits/today")
+def today(user: CurrentUser, service: Service, count: Annotated[int, Query(ge=1, le=10)] = 3) -> TodayOut:
+    """Outfit of the day: ideas that suit the weather in the city on your profile."""
+    return service.today_ideas(user, count)
 
 
 @router.get("/outfits")

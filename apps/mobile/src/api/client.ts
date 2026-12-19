@@ -171,3 +171,8 @@ export const askFriend = (email: string) => authed<Friends>('/friends', 'POST', 
 export const acceptFriend = (id: number) => authed<Friends>(`/friends/${id}/accept`, 'POST');
 export const removeFriend = (id: number) => authed<Friends>(`/friends/${id}`, 'DELETE');
 export const getFriendCloset = (userId: number) => authed<FriendCloset>(`/friends/${userId}/closet`);
+
+export type Weather = { city: string; high: number; low: number; rain: number; sky: string; feel: string };
+/** Outfit of the day: ideas for the weather in the profile's city (weather is null without a city). */
+export const getToday = (count = 3) =>
+  authed<{ weather: Weather | null; ideas: Suggestion[] }>(`/outfits/today?count=${count}`);

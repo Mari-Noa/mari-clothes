@@ -1,6 +1,6 @@
 """The outfit engine. Rules, not AI: pick a template, fill its slots, score the colours, keep the best.
 
-Every kind of suggestion (general, per item, per occasion, later per weather) is the same engine with
+Every kind of suggestion (general, per item, per occasion, per weather) is the same engine with
 different filters going in, so a new kind means a new Request field, not a new engine.
 """
 
@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from app.features.closet.models import Item
+from app.infra.weather import Weather
 
 # shortcut: slots come from the built-in section names; items in a user's own sections are left out
 # of suggestions. Give sections a slot column if people want their custom sections in outfits.
@@ -29,6 +30,14 @@ EXTRAS = ["shoes", "coat", "bag", "jewelry"]
 NEUTRAL = {"black", "white", "grey", "beige", "navy", "brown", "silver", "gold"}
 WARM = {"red", "orange", "yellow", "pink", "brown", "gold", "beige"}
 COOL = {"blue", "navy", "green", "purple", "grey", "silver"}
+# Which seasons' clothes suit a day that feels like this.
+FEEL_SEASONS = {
+    "hot": ("summer",),
+    "warm": ("spring", "summer"),
+    "mild": ("spring", "autumn"),
+    "cool": ("autumn", "winter"),
+    "cold": ("winter",),
+}
 MAX_TRIES = 400  # random combinations scored per request, so a big closet stays fast on a Pi
 
 
@@ -53,9 +62,20 @@ def pair_score(a: list[str], b: list[str]) -> int:
 @dataclass
 class Request:
     tag: str | None = None  # an occasion: only items with this tag, or with no tags at all
-    season: str | None = None  # only items for this season, or with no seasons at all
+    seasons: tuple[str, ...] = ()  # only items for one of these seasons, or with no seasons at all
     locked: Item | None = None  # "what goes with this?": this item is in every outfit
     count: int = 3
+    weather: Weather | None = None  # today's weather picks the seasons and whether a coat is needed
+
+    def __post_init__(self):
+        if self.weather:
+            self.seasons = FEEL_SEASONS[self.weather.feel]
+
+    @property
+    def wants_coat(self) -> bool:
+        if self.weather:
+            return self.weather.feel in ("cool", "cold") or self.weather.rain >= 50
+        return not set(self.seasons) <= {"spring", "summer"}
 
 
 @dataclass
@@ -71,7 +91,7 @@ class Suggestion:
 
 def fits(item: Item, request: Request) -> bool:
     return (not request.tag or not item.tags or request.tag in item.tags) and (
-        not request.season or not item.seasons or request.season in item.seasons
+        not request.seasons or not item.seasons or bool(set(request.seasons) & set(item.seasons))
     )
 
 
@@ -99,7 +119,7 @@ def suggest(
     for core_items in combos[:MAX_TRIES]:
         outfit = list(core_items)
         for slot in EXTRAS:
-            if slot == "coat" and request.season in ("spring", "summer") and locked_slot != "coat":
+            if slot == "coat" and not request.wants_coat and locked_slot != "coat":
                 continue
             options = by_slot.get(slot, [])
             if options:  # the extra that goes best with what's already picked, a little randomly
@@ -124,6 +144,9 @@ def suggest(
 def reasons_for(outfit: list[Item], request: Request) -> list[str]:
     colors = {c for item in outfit for c in item.colors}
     reasons = []
+    if w := request.weather:
+        rain = f", {w.rain}% chance of rain" if w.rain >= 30 else ""
+        reasons.append(f"For {round(w.high)}° and {w.sky} in {w.city}{rain}")
     if request.locked:
         reasons.append(f"Built around your {request.locked.name}")
     if colors and colors <= NEUTRAL:

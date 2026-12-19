@@ -25,3 +25,17 @@ class OutfitOut(BaseModel):
     name: str
     favorite: bool
     items: list[ItemOut]
+
+
+class WeatherOut(BaseModel):
+    city: str
+    high: float
+    low: float
+    rain: int
+    sky: str
+    feel: str  # hot, warm, mild, cool or cold
+
+
+class TodayOut(BaseModel):
+    weather: WeatherOut | None  # None: no city on the profile, or no forecast right now
+    ideas: list[SuggestionOut]

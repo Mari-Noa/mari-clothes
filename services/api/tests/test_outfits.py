@@ -3,6 +3,8 @@ from datetime import date
 
 from app.features.closet.models import Item
 from app.features.outfits import suggest
+from app.infra import weather
+from app.infra.weather import Weather
 from tests.test_closet import add_item
 from tests.test_users import auth, signup
 
@@ -95,3 +97,85 @@ def test_saved_outfits(client):
 
     assert client.delete(f"/outfits/{outfit['id']}", headers=noa).status_code == 204
     assert client.get("/outfits", headers=noa).json() == []
+
+
+def test_weather_words():
+    feel = lambda high: Weather("Tel Aviv", high, high - 8, 0, "sunny").feel
+    assert [feel(t) for t in (31, 23, 17, 11, 4)] == ["hot", "warm", "mild", "cool", "cold"]
+
+
+def test_weather_picks_the_clothes():
+    items = [
+        Item(id=1, name="Linen top", colors=["white"], tags=[], seasons=["summer"]),
+        Item(id=2, name="Wool jumper", colors=["grey"], tags=[], seasons=["winter"]),
+        Item(id=3, name="Jeans", colors=["blue"], tags=[], seasons=[]),
+        Item(id=4, name="Rain coat", colors=["navy"], tags=[], seasons=[]),
+    ]
+    slots = {1: "top", 2: "top", 3: "bottom", 4: "coat"}
+
+    def ideas(w):
+        request = suggest.Request(weather=w, count=5)
+        return [{i.name for i in s.items} for s in suggest.suggest(items, slots, request, random.Random(1))]
+
+    hot = ideas(Weather("Eilat", 34, 26, 0, "sunny"))
+    assert hot == [{"Linen top", "Jeans"}]  # no jumper, no coat
+    cold = ideas(Weather("Safed", 5, 1, 0, "sunny"))
+    assert cold == [{"Wool jumper", "Jeans", "Rain coat"}]
+    rainy_summer = ideas(Weather("Haifa", 28, 22, 80, "rainy"))
+    assert rainy_summer == [{"Linen top", "Jeans", "Rain coat"}]  # rain brings the coat out
+
+
+def test_outfit_of_the_day(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(weather, "_cache", {})
+    monkeypatch.setattr(
+        weather, "_fetch", lambda city: calls.append(city) or Weather(city, 30, 22, 10, "sunny")
+    )
+    headers = auth(signup(client).json())
+    add_item(client, headers, name="Tee", section_id=TOPS, colors=["white"], tags=[], seasons=[])
+    add_item(
+        client, headers, name="Shorts", section_id=BOTTOMS, colors=["beige"], tags=[], seasons=["summer"]
+    )
+
+    today = client.get("/outfits/today", headers=headers).json()
+    assert today["weather"] is None and calls == []  # no city on the profile yet
+
+    client.patch("/me", headers=headers, json={"city": "Tel Aviv"})
+    today = client.get("/outfits/today", headers=headers).json()
+    assert today["weather"]["feel"] == "hot" and today["weather"]["city"] == "Tel Aviv"
+    assert today["ideas"][0]["reason"].startswith("For 30° and sunny in Tel Aviv")
+    client.get("/outfits/today", headers=headers)
+    assert calls == ["Tel Aviv"]  # the second visit used the cached forecast
+
+
+def test_no_forecast_falls_back_to_the_season(client, monkeypatch):
+    monkeypatch.setattr(weather, "_cache", {})
+
+    def offline(city):
+        raise OSError("no network")
+
+    monkeypatch.setattr(weather, "_fetch", offline)
+    headers = auth(signup(client).json())
+    client.patch("/me", headers=headers, json={"city": "Tel Aviv"})
+    add_item(client, headers, name="Tee", section_id=TOPS, colors=["white"], tags=[], seasons=[])
+    add_item(client, headers, name="Jeans", section_id=BOTTOMS, colors=["blue"], tags=[], seasons=[])
+    today = client.get("/outfits/today", headers=headers).json()
+    assert today["weather"] is None and len(today["ideas"]) == 1
+
+
+def test_open_meteo_answers_are_read_right(monkeypatch):
+    answers = {
+        weather.GEOCODE: {"results": [{"name": "Tel Aviv", "latitude": 32.08, "longitude": 34.78}]},
+        weather.FORECAST: {
+            "daily": {
+                "apparent_temperature_max": [19.4],
+                "apparent_temperature_min": [11.2],
+                "precipitation_probability_max": [70],
+                "weather_code": [61],
+            }
+        },
+    }
+    monkeypatch.setattr(weather, "_get", lambda url, **params: answers[url])
+    assert weather._fetch("tel aviv") == Weather("Tel Aviv", 19.4, 11.2, 70, "rainy")
+    answers[weather.GEOCODE] = {}  # a city Open-Meteo doesn't know
+    assert weather._fetch("Atlantis") is None
