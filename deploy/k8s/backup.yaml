@@ -1,0 +1,51 @@
+# Every night at 3:00 a copy of the database goes to the OTHER Pi's SD card, so one dead USB drive or Pi
+# doesn't take the closet with it. Keeps two weeks. Photos are not copied (they are much bigger).
+# Restore (on Pi 1), replacing DATE:
+#   kubectl -n mari-clothes run restore --rm -it --image=postgres:17-alpine --overrides='{"spec":{"nodeName":"<the other Pi>","volumes":[{"name":"b","hostPath":{"path":"/var/backups/mari-clothes"}}],"containers":[{"name":"restore","image":"postgres:17-alpine","stdin":true,"tty":true,"volumeMounts":[{"name":"b","mountPath":"/backups"}]}]}}' -- sh
+#   then inside: pg_restore -h postgres -U clothes -d clothes --clean --if-exists /backups/clothes-DATE.dump
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: db-backup
+spec:
+  schedule: "0 3 * * *"
+  timeZone: Asia/Jerusalem
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          affinity:
+            podAntiAffinity:  # anywhere except the Pi that runs Postgres
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector: {matchLabels: {app: postgres-usb}}
+                  topologyKey: kubernetes.io/hostname
+          containers:
+            - name: pg-dump
+              image: postgres:17-alpine
+              command: [sh, -c]
+              args:
+                - |
+                  set -e
+                  file=/backups/clothes-$(date +%F).dump
+                  pg_dump -h postgres -U clothes -d clothes --format=custom --file="$file.tmp"
+                  mv "$file.tmp" "$file"
+                  find /backups -name 'clothes-*.dump' -mtime +13 -delete
+                  ls -lh /backups
+              env:
+                - name: PGPASSWORD
+                  valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: postgres-password}}
+              securityContext:
+                runAsUser: 0  # writes to a folder on the Pi's own disk
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {memory: 256Mi}
+              volumeMounts:
+                - {name: backups, mountPath: /backups}
+          volumes:
+            - name: backups
+              hostPath: {path: /var/backups/mari-clothes, type: DirectoryOrCreate}
