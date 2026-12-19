@@ -14,6 +14,6 @@ resources:
 # CI rewrites newTag after every merge to main; Argo CD then rolls out the new version.
 images:
   - name: ghcr.io/mari-noa/mari-clothes-api
-    newTag: c21f0a75b4dfb612048a25be2301726990d6d90d
+    newTag: 415d9bd6f79e287b96ed353527fcdfcc3079545d
   - name: ghcr.io/mari-noa/mari-clothes-web
-    newTag: c21f0a75b4dfb612048a25be2301726990d6d90d
+    newTag: 415d9bd6f79e287b96ed353527fcdfcc3079545d
