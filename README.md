@@ -117,7 +117,7 @@ If `main` is protected, allow GitHub Actions to push to it, or the deploy step w
 - **VictoriaMetrics** stores the numbers: it collects them every 15 seconds and keeps 30 days
 - **node-exporter** runs on each Pi and reports CPU, memory, disk, network and temperature
 - **kube-state-metrics** reports pods, restarts and deployments
-- **Grafana** draws the dashboards, at a private Tailscale address (no Funnel)
+- **Grafana** draws the dashboards, at a public Funnel address protected by its login
 
 One-time setup, on the k3s server Pi:
 
@@ -127,6 +127,6 @@ kubectl -n monitoring get pods,ingress
 kubectl -n monitoring get secret grafana -o jsonpath='{.data.admin-password}' | base64 -d; echo
 ```
 
-Turn Tailscale on on your Mac or phone, open `https://grafana.<your-tailnet>.ts.net`, log in as `admin` with that
+Open `https://grafana.<your-tailnet>.ts.net`, log in as `admin` with that
 password and change it. The dashboards are under Dashboards → Pis. Your API's request numbers are there too: search
 for the metric `http_requests_total` in Explore.

@@ -1,9 +1,12 @@
-# Private address https://grafana.<your-tailnet>.ts.net: no Funnel, so only your own Tailscale devices can open it.
+# Public address https://grafana.<your-tailnet>.ts.net through Tailscale Funnel.
+# Anyone can reach the login page, so keep a strong admin password. Remove the annotation to make it private again.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: grafana
   namespace: monitoring
+  annotations:
+    tailscale.com/funnel: "true"
 spec:
   ingressClassName: tailscale
   defaultBackend:
