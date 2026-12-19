@@ -4,7 +4,7 @@ metadata:
   name: api
   labels: {app: api}
   annotations:
-    argocd.argoproj.io/sync-wave: "2"  # after the database migration
+    argocd.argoproj.io/sync-wave: "1"  # after Postgres
 spec:
   replicas: 2
   selector:
@@ -27,6 +27,18 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
+      # Updates the database tables before the API starts. Running it when nothing changed does nothing.
+      initContainers:
+        - name: migrate
+          image: ghcr.io/mari-noa/mari-clothes-api
+          command: [alembic, upgrade, head]
+          env:
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: database-url}}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: jwt-secret}}
+          resources:
+            limits: {memory: 256Mi}
       containers:
         - name: api
           image: ghcr.io/mari-noa/mari-clothes-api

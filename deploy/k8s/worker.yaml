@@ -6,7 +6,7 @@ metadata:
   name: worker
   labels: {app: worker}
   annotations:
-    argocd.argoproj.io/sync-wave: "2"  # after the database migration
+    argocd.argoproj.io/sync-wave: "2"  # after the api, which migrates the database
 spec:
   replicas: 1
   selector:

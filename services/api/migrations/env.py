@@ -1,7 +1,7 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, pool, text
 
 from app import settings
 from app.features.closet import models as closet_models  # noqa: F401  (registers the tables)
@@ -77,6 +77,9 @@ def run_migrations_online() -> None:
         context.configure(connection=connection, target_metadata=target_metadata)
 
         with context.begin_transaction():
+            if connection.dialect.name == "postgresql":
+                # Both api pods migrate at start: the second one waits here, then finds nothing to do.
+                connection.execute(text("SELECT pg_advisory_xact_lock(4242)"))
             context.run_migrations()
 
 

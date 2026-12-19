@@ -109,7 +109,7 @@ Argo CD sees that commit and rolls it out. Nothing ever connects into your home 
 
 ### Accounts: the database and its secrets
 
-Phase 1 added Postgres (`deploy/k8s/postgres.yaml`) and a migration job (`deploy/k8s/migrate.yaml`) that updates the
+Phase 1 added Postgres (`deploy/k8s/postgres.yaml`) and a migration step (the `migrate` init container in `deploy/k8s/api.yaml`) that updates the
 tables before each new API version starts. The passwords live in a Secret you create once, by hand, on the k3s
 server Pi. It never goes into Git. Do this **before** you push the Phase 1 code:
 

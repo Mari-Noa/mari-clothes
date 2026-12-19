@@ -6,7 +6,6 @@ resources:
   - postgres.yaml
   - redis.yaml
   - garage.yaml
-  - migrate.yaml
   - api.yaml
   - worker.yaml
   - web.yaml
