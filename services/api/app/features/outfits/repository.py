@@ -1,0 +1,39 @@
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.features.closet.models import Item, Section
+from app.features.outfits.models import Outfit
+
+
+class OutfitRepository:
+    """Where outfits are stored, and the closet data the engine needs. Every query is scoped to one user."""
+
+    def __init__(self, db: Session):
+        self.db = db
+
+    def items(self, user_id: int) -> list[Item]:
+        return list(self.db.scalars(select(Item).where(Item.user_id == user_id).order_by(Item.id)))
+
+    def section_names(self, user_id: int) -> dict[int, str]:
+        rows = self.db.execute(
+            select(Section.id, Section.name).where(or_(Section.user_id.is_(None), Section.user_id == user_id))
+        )
+        return {section_id: name for section_id, name in rows}
+
+    def outfits(self, user_id: int) -> list[Outfit]:
+        query = select(Outfit).where(Outfit.user_id == user_id)
+        return list(self.db.scalars(query.order_by(Outfit.favorite.desc(), Outfit.id.desc())))
+
+    def outfit(self, user_id: int, outfit_id: int) -> Outfit | None:
+        outfit = self.db.get(Outfit, outfit_id)
+        return outfit if outfit and outfit.user_id == user_id else None
+
+    def add(self, outfit: Outfit) -> None:
+        self.db.add(outfit)
+        self.db.flush()
+
+    def delete(self, outfit: Outfit) -> None:
+        self.db.delete(outfit)
+
+    def commit(self) -> None:
+        self.db.commit()

@@ -121,3 +121,21 @@ export function addItem(fields: ItemFields, photo: Photo | null) {
   else if (photo) form.append('photo', { uri: photo.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
   return authed<Item>('/items', 'POST', form);
 }
+
+export type Suggestion = { items: Item[]; reason: string };
+export type Outfit = { id: number; name: string; favorite: boolean; items: Item[] };
+
+/** Outfit ideas: general, for an occasion (tag), or built around one item. */
+export function getSuggestions(options: { tag?: string; item_id?: number; count?: number } = {}) {
+  const query = Object.entries(options)
+    .filter(([, v]) => v !== undefined)
+    .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+    .join('&');
+  return authed<Suggestion[]>(`/outfits/suggestions${query ? `?${query}` : ''}`);
+}
+export const getOutfits = () => authed<Outfit[]>('/outfits');
+export const saveOutfit = (items: Item[], name?: string) =>
+  authed<Outfit>('/outfits', 'POST', { item_ids: items.map((i) => i.id), ...(name ? { name } : {}) });
+export const updateOutfit = (id: number, changes: { name?: string; favorite?: boolean }) =>
+  authed<Outfit>(`/outfits/${id}`, 'PATCH', changes);
+export const deleteOutfit = (id: number) => authed<void>(`/outfits/${id}`, 'DELETE');

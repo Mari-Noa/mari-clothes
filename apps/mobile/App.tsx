@@ -5,16 +5,20 @@ import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, View } from 're
 import { getMe, logout, type User } from './src/api/client';
 import { AuthScreen } from './src/features/auth/AuthScreen';
 import { ClosetScreen } from './src/features/closet/ClosetScreen';
+import { OutfitsScreen } from './src/features/outfits/OutfitsScreen';
 import { ProfileScreen } from './src/features/settings/ProfileScreen';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 import { themes, type ThemeName } from './src/theme/themes';
 import { Text, ToastProvider } from './src/ui';
 
+type Tab = 'closet' | 'outfits' | 'profile';
+const TABS: Record<Tab, string> = { closet: 'Closet', outfits: 'Outfits', profile: 'Me' };
+
 function Root() {
   const { theme, setThemeName } = useTheme();
   // undefined = still checking for a saved login, null = logged out
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [tab, setTab] = useState<'closet' | 'profile'>('closet');
+  const [tab, setTab] = useState<Tab>('closet');
 
   const loadUser = () => getMe().then(setUser, () => setUser(null));
   useEffect(() => {
@@ -38,14 +42,14 @@ function Root() {
       {user && (
         <View style={styles.grow}>
           <View style={styles.page}>
-            {tab === 'closet' ? (
-              <ClosetScreen userName={user.name} />
-            ) : (
+            {tab === 'closet' && <ClosetScreen userName={user.name} />}
+            {tab === 'outfits' && <OutfitsScreen />}
+            {tab === 'profile' && (
               <ProfileScreen user={user} onChange={setUser} onLogout={() => logout().then(() => setUser(null))} />
             )}
           </View>
           <View style={[styles.tabs, { backgroundColor: c.surface }]} accessibilityRole="tablist">
-            {(['closet', 'profile'] as const).map((name) => {
+            {(Object.keys(TABS) as Tab[]).map((name) => {
               const active = tab === name;
               return (
                 <Pressable
@@ -55,9 +59,7 @@ function Root() {
                   onPress={() => setTab(name)}
                   style={[styles.tab, active && { backgroundColor: c.soft }]}
                 >
-                  <Text style={[styles.tabText, { color: active ? c.text : c.muted }]}>
-                    {name === 'closet' ? 'Closet' : 'Me'}
-                  </Text>
+                  <Text style={[styles.tabText, { color: active ? c.text : c.muted }]}>{TABS[name]}</Text>
                 </Pressable>
               );
             })}

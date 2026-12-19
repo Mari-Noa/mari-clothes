@@ -1,9 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { deleteItem, photoSrc, type Item, type Section } from '../../api/client';
+import {
+  deleteItem,
+  getSuggestions,
+  photoSrc,
+  saveOutfit,
+  type Item,
+  type Section,
+  type Suggestion,
+} from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Button, Display, FadeIn, Kicker, Tag, Text, label } from '../../ui';
+import { Button, Display, FadeIn, Kicker, Tag, Text, label, useToast } from '../../ui';
+import { OutfitCard } from '../outfits/OutfitCard';
 
 type Props = { item: Item; sections: Section[]; onEdit: () => void; onDeleted: () => void; onBack: () => void };
 
@@ -13,6 +22,13 @@ export function ItemScreen({ item, sections, onEdit, onDeleted, onBack }: Props)
   const { width } = useWindowDimensions();
   const [confirming, setConfirming] = useState(false);
   const [zoomed, setZoomed] = useState(false);
+  const [ideas, setIdeas] = useState<Suggestion[]>([]);
+  const toast = useToast();
+
+  // "What goes with this?" Items in your own sections get no ideas, so an error just leaves this empty.
+  useEffect(() => {
+    getSuggestions({ item_id: item.id, count: 3 }).then(setIdeas, () => setIdeas([]));
+  }, [item.id]);
   const c = theme.colors;
   const wide = width > 760;
   const section = sections.find((s) => s.id === item.section_id)?.name;
@@ -77,6 +93,35 @@ export function ItemScreen({ item, sections, onEdit, onDeleted, onBack }: Props)
           </View>
         </FadeIn>
       </View>
+
+      {ideas.length > 0 && (
+        <FadeIn index={4} style={styles.ideas}>
+          <Display size={22}>Goes well with</Display>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ideaRow}>
+            {ideas.map((idea) => (
+              <View key={idea.items.map((x) => x.id).join('-')} style={styles.idea}>
+                <OutfitCard
+                  items={idea.items}
+                  title={idea.items
+                    .filter((x) => x.id !== item.id)
+                    .map((x) => x.name)
+                    .join(' + ')}
+                  subtitle={idea.reason.split('. ').slice(1).join('. ') || undefined}
+                  actions={
+                    <Button
+                      kind="soft"
+                      title="♡ Save outfit"
+                      onPress={() =>
+                        saveOutfit(idea.items, `With my ${item.name}`).then(() => toast('Saved to your outfits'))
+                      }
+                    />
+                  }
+                />
+              </View>
+            ))}
+          </ScrollView>
+        </FadeIn>
+      )}
     </ScrollView>
   );
 }
@@ -94,4 +139,7 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   actions: { gap: 10, marginTop: 8 },
   confirm: { gap: 8, padding: 16 },
+  ideas: { gap: 12, marginTop: 12 },
+  ideaRow: { gap: 12, paddingBottom: 12, paddingRight: 8 },
+  idea: { width: 260 },
 });

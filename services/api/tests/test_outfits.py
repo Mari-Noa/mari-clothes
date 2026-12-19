@@ -1,0 +1,97 @@
+import random
+from datetime import date
+
+from app.features.closet.models import Item
+from app.features.outfits import suggest
+from tests.test_closet import add_item
+from tests.test_users import auth, signup
+
+TOPS, BOTTOMS, DRESSES, COATS, SHOES = 1, 2, 3, 4, 5  # built-in section ids, in their order
+
+
+def test_colour_rules():
+    assert suggest.pair_score(["black"], ["red"]) == 2  # a neutral goes with anything
+    assert suggest.pair_score(["red"], ["pink"]) == 1  # both warm
+    assert suggest.pair_score(["red"], ["green"]) == -1
+    assert suggest.pair_score(["multicolor"], ["green"]) == -2
+    assert suggest.pair_score([], ["green"]) == 1  # no colours given: neutral-ish
+    assert (
+        suggest.season_of(date(2026, 12, 19)) == "winter" and suggest.season_of(date(2026, 7, 1)) == "summer"
+    )
+
+
+def test_engine_never_mixes_a_dress_with_a_locked_top():
+    items = [
+        Item(id=1, colors=["white"], tags=[], seasons=[]),
+        Item(id=2, colors=["blue"], tags=[], seasons=[]),
+        Item(id=3, colors=["black"], tags=[], seasons=[]),
+    ]
+    slot_of = {1: "top", 2: "bottom", 3: "dress"}
+    request = suggest.Request(locked=items[0], count=5)
+    results = suggest.suggest(items, slot_of, request, random.Random(1))
+    assert [[i.id for i in s.items] for s in results] == [[1, 2]]
+    assert results[0].reason.startswith("Built around")
+
+
+def test_suggestions(client):
+    headers = auth(signup(client).json())
+    assert client.get("/outfits/suggestions", headers=headers).json() == []  # empty closet, no ideas
+    top = add_item(
+        client, headers, name="White tee", section_id=TOPS, colors=["white"], tags=["everyday"], seasons=[]
+    ).json()
+    add_item(
+        client, headers, name="Jeans", section_id=BOTTOMS, colors=["blue"], tags=["everyday"], seasons=[]
+    )
+    add_item(client, headers, name="Sneakers", section_id=SHOES, colors=["white"], tags=[], seasons=[])
+    add_item(
+        client, headers, name="Gym shorts", section_id=BOTTOMS, colors=["black"], tags=["sport"], seasons=[]
+    )
+    add_item(
+        client, headers, name="Silk dress", section_id=DRESSES, colors=["red"], tags=["party"], seasons=[]
+    )
+
+    ideas = client.get("/outfits/suggestions?count=10", headers=headers).json()
+    names = [sorted(i["name"] for i in idea["items"]) for idea in ideas]
+    assert ["Jeans", "Sneakers", "White tee"] in names and ["Silk dress", "Sneakers"] in names
+    assert all(idea["reason"] for idea in ideas)
+
+    # An occasion keeps only items with that tag (or no tags at all).
+    work = client.get("/outfits/suggestions?tag=sport&count=10", headers=headers).json()
+    assert {i["name"] for idea in work for i in idea["items"]} <= {"Gym shorts", "Sneakers"}
+
+    # "What goes with this?": the tee is in every idea, and no dress.
+    with_tee = client.get(f"/outfits/suggestions?item_id={top['id']}&count=10", headers=headers).json()
+    assert with_tee and all(top["id"] in [i["id"] for i in idea["items"]] for idea in with_tee)
+    assert not any(i["name"] == "Silk dress" for idea in with_tee for i in idea["items"])
+
+
+def test_items_in_custom_sections_are_not_used_for_ideas(client):
+    headers = auth(signup(client).json())
+    hats = client.post("/sections", headers=headers, json={"name": "Hats"}).json()
+    hat = add_item(client, headers, name="Cap", section_id=hats["id"]).json()
+    assert client.get(f"/outfits/suggestions?item_id={hat['id']}", headers=headers).status_code == 422
+    assert client.get("/outfits/suggestions?item_id=999", headers=headers).status_code == 404
+
+
+def test_saved_outfits(client):
+    noa = auth(signup(client).json())
+    tee = add_item(client, noa, name="Tee", section_id=TOPS).json()
+    jeans = add_item(client, noa, name="Jeans", section_id=BOTTOMS).json()
+
+    outfit = client.post("/outfits", headers=noa, json={"item_ids": [tee["id"], jeans["id"]]}).json()
+    assert outfit["name"] == "My outfit" and [i["name"] for i in outfit["items"]] == ["Tee", "Jeans"]
+    patched = client.patch(f"/outfits/{outfit['id']}", headers=noa, json={"name": "Friday", "favorite": True})
+    assert patched.json()["favorite"] is True and patched.json()["name"] == "Friday"
+
+    # Deleting an item takes it out of the outfit, the outfit stays.
+    client.delete(f"/items/{tee['id']}", headers=noa)
+    assert [i["name"] for i in client.get("/outfits", headers=noa).json()[0]["items"]] == ["Jeans"]
+
+    # Nobody else sees or touches it, or saves someone else's items.
+    dana = auth(signup(client, email="dana@example.com").json())
+    assert client.get("/outfits", headers=dana).json() == []
+    assert client.patch(f"/outfits/{outfit['id']}", headers=dana, json={"favorite": False}).status_code == 404
+    assert client.post("/outfits", headers=dana, json={"item_ids": [jeans["id"]]}).status_code == 404
+
+    assert client.delete(f"/outfits/{outfit['id']}", headers=noa).status_code == 204
+    assert client.get("/outfits", headers=noa).json() == []

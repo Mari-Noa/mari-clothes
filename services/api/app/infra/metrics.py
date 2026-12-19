@@ -1,21 +1,25 @@
-"""Closet numbers for Grafana: accounts, items, photo storage, database size and queue length.
+"""Closet numbers for Grafana: accounts, items, outfits, photo storage, database size and queue length.
 
 Every API pod reports the same totals, so dashboards should use max(), not sum().
 """
 
 import logging
 
-from prometheus_client import REGISTRY
+from prometheus_client import REGISTRY, Counter
 from prometheus_client.core import GaugeMetricFamily
 from prometheus_client.registry import Collector
 from sqlalchemy import func, select, text
 
 from app import settings
 from app.features.closet.models import Item
+from app.features.outfits.models import Outfit
 from app.features.users.models import User
 from app.infra import db
 
 log = logging.getLogger(__name__)
+
+# Counted per API pod, so dashboards sum() this one.
+SUGGESTIONS = Counter("mari_suggestions", "Outfit suggestions asked for", ["kind"])
 
 
 class ClosetStats(Collector):
@@ -28,6 +32,9 @@ class ClosetStats(Collector):
                 yield GaugeMetricFamily("mari_users", "Accounts", session.scalar(select(func.count(User.id))))
                 yield GaugeMetricFamily(
                     "mari_items", "Clothing items", session.scalar(select(func.count(Item.id)))
+                )
+                yield GaugeMetricFamily(
+                    "mari_outfits", "Saved outfits", session.scalar(select(func.count(Outfit.id)))
                 )
                 yield GaugeMetricFamily(
                     "mari_photo_bytes",

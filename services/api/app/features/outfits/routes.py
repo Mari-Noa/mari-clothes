@@ -1,0 +1,53 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Response
+from sqlalchemy.orm import Session
+
+from app.features.closet.schemas import Tag
+from app.features.outfits.repository import OutfitRepository
+from app.features.outfits.schemas import OutfitIn, OutfitOut, OutfitPatch, SuggestionOut
+from app.features.outfits.service import OutfitService
+from app.features.users.routes import CurrentUser
+from app.infra.db import get_db
+
+router = APIRouter()
+
+
+def get_service(db: Annotated[Session, Depends(get_db)]) -> OutfitService:
+    return OutfitService(OutfitRepository(db))
+
+
+Service = Annotated[OutfitService, Depends(get_service)]
+
+
+@router.get("/outfits/suggestions")
+def suggestions(
+    user: CurrentUser,
+    service: Service,
+    tag: Tag | None = None,
+    item_id: int | None = None,
+    count: Annotated[int, Query(ge=1, le=10)] = 3,
+) -> list[SuggestionOut]:
+    """Outfit ideas: general, for an occasion (tag), or built around one item (item_id)."""
+    return service.suggestions(user.id, tag, item_id, count)
+
+
+@router.get("/outfits")
+def outfits(user: CurrentUser, service: Service) -> list[OutfitOut]:
+    return service.outfits(user.id)
+
+
+@router.post("/outfits", status_code=201)
+def add_outfit(data: OutfitIn, user: CurrentUser, service: Service) -> OutfitOut:
+    return service.add(user.id, data)
+
+
+@router.patch("/outfits/{outfit_id}")
+def update_outfit(outfit_id: int, data: OutfitPatch, user: CurrentUser, service: Service) -> OutfitOut:
+    return service.update(user.id, outfit_id, data)
+
+
+@router.delete("/outfits/{outfit_id}", status_code=204)
+def delete_outfit(outfit_id: int, user: CurrentUser, service: Service) -> Response:
+    service.delete(user.id, outfit_id)
+    return Response(status_code=204)
