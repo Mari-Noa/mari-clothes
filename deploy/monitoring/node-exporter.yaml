@@ -1,4 +1,5 @@
 # Runs on each Pi and reports its CPU, memory, disk, network and temperature.
+# Also reports the folder sizes written by disk-usage.yaml (textfile collector).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -22,6 +23,14 @@ spec:
             memory: 24Mi
           limits:
             memory: 64Mi
+        extraArgs:
+        - --collector.textfile.directory=/textfile
+        extraHostVolumeMounts:
+        - name: textfile
+          hostPath: /var/lib/node-exporter-textfile
+          mountPath: /textfile
+          readOnly: true
+          type: DirectoryOrCreate
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

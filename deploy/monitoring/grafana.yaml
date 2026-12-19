@@ -795,6 +795,72 @@ spec:
                      "mode": "multi"
                     }
                    }
+                  },
+                  {
+                   "id": 20,
+                   "type": "row",
+                   "title": "Disk: what uses the space",
+                   "collapsed": false,
+                   "gridPos": {
+                    "x": 0,
+                    "y": 49,
+                    "w": 24,
+                    "h": 1
+                   },
+                   "panels": []
+                  },
+                  {
+                   "id": 21,
+                   "title": "Biggest folders on each Pi (updated every 15 min)",
+                   "type": "bargauge",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 50,
+                    "w": 24,
+                    "h": 12
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sort_desc(max by (node, path) (disk_usage_bytes))",
+                     "legendFormat": "{{node}}  {{path}}",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "unit": "bytes",
+                     "min": 0,
+                     "color": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                     }
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "orientation": "horizontal",
+                    "displayMode": "basic",
+                    "showUnfilled": true,
+                    "sizing": "manual",
+                    "minVizHeight": 18,
+                    "maxVizHeight": 22,
+                    "text": {
+                     "titleSize": 13,
+                     "valueSize": 14
+                    },
+                    "reduceOptions": {
+                     "calcs": [
+                      "lastNotNull"
+                     ],
+                     "fields": "",
+                     "values": false
+                    }
+                   }
                   }
                  ]
                 }

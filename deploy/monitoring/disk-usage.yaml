@@ -1,0 +1,49 @@
+# Measures the big folders on each Pi every 15 minutes and leaves the result for node-exporter to report,
+# so Grafana can show what is using the disk (container images, app storage, logs...).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: disk-usage
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels: {app: disk-usage}
+  template:
+    metadata:
+      labels: {app: disk-usage}
+    spec:
+      containers:
+        - name: du
+          image: busybox:1.37
+          command: ["sh", "-c"]
+          args:
+            - |
+              size() { echo "disk_usage_bytes{path=\"$1\"} $(( $(du -skx "/host$1" 2>/dev/null | cut -f1) * 1024 ))"; }
+              while true; do
+                {
+                  echo "# HELP disk_usage_bytes Size of a folder on the Pi, measured with du."
+                  echo "# TYPE disk_usage_bytes gauge"
+                  for p in /var/lib/rancher/k3s/agent/containerd /var/lib/rancher/k3s/server /var/lib/rancher/k3s/storage \
+                           /var/log /var/cache /var/lib/apt /home /root /usr /opt /tmp; do
+                    [ -d "/host$p" ] && size "$p"
+                  done
+                  # Each app volume (PVC) separately, e.g. Grafana's and VictoriaMetrics' storage.
+                  for d in /host/var/lib/rancher/k3s/storage/*; do
+                    [ -d "$d" ] && size "${d#/host}"
+                  done
+                } > /textfile/disk_usage.prom.tmp && mv /textfile/disk_usage.prom.tmp /textfile/disk_usage.prom
+                sleep 900
+              done
+          securityContext:
+            runAsUser: 0  # needed to read folders owned by root; the host disk is mounted read-only
+          resources:
+            requests: {cpu: 5m, memory: 8Mi}
+            limits: {memory: 32Mi}
+          volumeMounts:
+            - {name: host, mountPath: /host, readOnly: true}
+            - {name: textfile, mountPath: /textfile}
+      volumes:
+        - name: host
+          hostPath: {path: /}
+        - name: textfile
+          hostPath: {path: /var/lib/node-exporter-textfile, type: DirectoryOrCreate}
