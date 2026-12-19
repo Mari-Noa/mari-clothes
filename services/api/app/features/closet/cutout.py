@@ -21,6 +21,7 @@ def _session():
 
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = 2  # leave the other Pi cores for the api and database
+    options.enable_cpu_mem_arena = False  # give memory back after each photo instead of keeping a big pool
     return onnxruntime.InferenceSession(settings.CUTOUT_MODEL, options, providers=["CPUExecutionProvider"])
 
 
