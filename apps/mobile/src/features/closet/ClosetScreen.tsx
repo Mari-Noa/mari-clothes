@@ -1,19 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import {
-  addSection,
-  getItems,
-  getOptions,
-  getSections,
-  photoSrc,
-  type Item,
-  type Options,
-  type Section,
-} from '../../api/client';
+import { addSection, getItems, getOptions, getSections, type Item, type Options, type Section } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Display, FadeIn, Field, Kicker, PressCard, Tag, Text, useToast } from '../../ui';
 import { ItemForm } from './ItemForm';
+import { ItemPhoto } from './ItemPhoto';
 import { ItemScreen } from './ItemScreen';
 import { ItemsScreen } from './ItemsScreen';
 
@@ -75,6 +67,7 @@ export function ClosetScreen({ userName }: { userName: string }) {
         item={page.item}
         sections={sections}
         onBack={() => setPage(page.from)}
+        onChange={(item) => setPage({ ...page, item })}
         onEdit={() => setPage({ name: 'form', item: page.item, from: page })}
         onDeleted={() => {
           reload();
@@ -155,10 +148,9 @@ export function ClosetScreen({ userName }: { userName: string }) {
                 accessibilityLabel={item.name}
                 style={styles.stripCard}
               >
-                <Image
-                  source={{ uri: photoSrc(item.thumb_url!) }}
-                  style={[styles.stripPhoto, { backgroundColor: c.tiles[i % c.tiles.length] }]}
-                />
+                <View style={[styles.stripPhoto, { backgroundColor: c.tiles[i % c.tiles.length] }]}>
+                  <ItemPhoto item={item} />
+                </View>
                 <Text numberOfLines={1} style={styles.stripName}>
                   {item.name}
                 </Text>

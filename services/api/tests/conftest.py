@@ -23,6 +23,7 @@ def client(monkeypatch, tmp_path):
     # The API and the (eager) photo job both open sessions through db.SessionLocal.
     monkeypatch.setattr(db, "SessionLocal", sessionmaker(engine, expire_on_commit=False))
     monkeypatch.setattr(settings, "PHOTO_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "CUTOUT_MODEL", str(tmp_path / "no-model.onnx"))  # cut-out tests opt in
     get_storage.cache_clear()
     yield TestClient(create_app())
     get_storage.cache_clear()

@@ -38,7 +38,7 @@ def make_versions(data: bytes) -> dict[str, bytes]:
 
 
 def photo_key(user_id: int, item_id: int, size: str) -> str:
-    return f"{user_id}/{item_id}-{size}.jpg"
+    return f"{user_id}/{item_id}-{size}.{'png' if size == 'cutout' else 'jpg'}"
 
 
 def upload_key(user_id: int, item_id: int) -> str:

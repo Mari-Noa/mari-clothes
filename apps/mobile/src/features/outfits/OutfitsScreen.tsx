@@ -8,6 +8,7 @@ import {
   getSuggestions,
   saveOutfit,
   updateOutfit,
+  wearOutfit,
   type Outfit,
   type Suggestion,
 } from '../../api/client';
@@ -118,6 +119,15 @@ export function OutfitsScreen() {
                 subtitle={outfit.items.length === 0 ? 'Its items were deleted' : undefined}
                 actions={
                   <>
+                    <Button
+                      title="Wore it today"
+                      onPress={() =>
+                        wearOutfit(outfit).then(
+                          () => toast('Marked every piece as worn'),
+                          (e: Error) => toast(e.message),
+                        )
+                      }
+                    />
                     <Button
                       kind="soft"
                       title={outfit.favorite ? '★ Favourite' : '☆ Favourite'}

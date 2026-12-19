@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { photoSrc, type Item } from '../../api/client';
+import { type Item } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Kicker, Text } from '../../ui';
+import { ItemPhoto } from '../closet/ItemPhoto';
 
 /** An outfit as a little mood board: the first piece big, the rest stacked beside it. */
 export function OutfitCard({
@@ -22,11 +23,7 @@ export function OutfitCard({
   const [first, ...rest] = items;
   const tile = (item: Item, i: number, style: object) => (
     <View key={item.id} style={[style, { backgroundColor: c.tiles[i % c.tiles.length] }]}>
-      {item.thumb_url ? (
-        <Image source={{ uri: photoSrc(item.thumb_url) }} style={styles.fill} accessibilityLabel={item.name} />
-      ) : (
-        <Kicker style={styles.noPhoto}>{item.name}</Kicker>
-      )}
+      {item.thumb_url ? <ItemPhoto item={item} /> : <Kicker style={styles.noPhoto}>{item.name}</Kicker>}
     </View>
   );
 
@@ -59,7 +56,6 @@ const styles = StyleSheet.create({
   big: { flex: 2, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   stack: { flex: 1, gap: 4 },
   small: { flex: 1, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, resizeMode: 'cover' },
   noPhoto: { textAlign: 'center', padding: 6 },
   text: { paddingHorizontal: 14, paddingTop: 10, gap: 3 },
   title: { fontSize: 15, fontWeight: '600' },

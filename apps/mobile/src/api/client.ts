@@ -20,6 +20,10 @@ export type Item = ItemFields & {
   photo_status: 'none' | 'processing' | 'ready' | 'failed';
   thumb_url: string | null;
   photo_url: string | null;
+  cutout_status: 'none' | 'processing' | 'ready' | 'failed';
+  cutout_url: string | null;
+  wear_count: number;
+  last_worn: string | null; // YYYY-MM-DD
 };
 export type ItemFilters = { section_id?: number; q?: string; color?: string; season?: string; tag?: string };
 /** A photo ready to upload: a File/Blob on the web, a local file on phones. */
@@ -139,3 +143,31 @@ export const saveOutfit = (items: Item[], name?: string) =>
 export const updateOutfit = (id: number, changes: { name?: string; favorite?: boolean }) =>
   authed<Outfit>(`/outfits/${id}`, 'PATCH', changes);
 export const deleteOutfit = (id: number) => authed<void>(`/outfits/${id}`, 'DELETE');
+
+/** The picture to show on a card: the see-through cut-out when there is one, else the thumbnail. */
+export const cardPhoto = (item: Item) => item.cutout_url ?? item.thumb_url;
+
+export const removeBackground = (id: number) => authed<Item>(`/items/${id}/cutout`, 'POST');
+export const keepOriginalPhoto = (id: number) => authed<Item>(`/items/${id}/cutout`, 'DELETE');
+
+/** Today on the phone's own calendar (the server's clock may be in another time zone). */
+export function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+export const wearItem = (id: number, day = today()) => authed<Item>(`/items/${id}/wears?day=${day}`, 'POST');
+export const unwearItem = (id: number, day = today()) => authed<Item>(`/items/${id}/wears/${day}`, 'DELETE');
+/** One call at a time on purpose: see the refresh shortcut in authed(). */
+export async function wearOutfit(outfit: Outfit) {
+  for (const item of outfit.items) await wearItem(item.id);
+}
+
+export type Person = { id: number; user_id: number; name: string };
+export type Friends = { friends: Person[]; incoming: Person[]; outgoing: Person[] };
+export type FriendCloset = { name: string; sections: Section[]; items: Item[] };
+
+export const getFriends = () => authed<Friends>('/friends');
+export const askFriend = (email: string) => authed<Friends>('/friends', 'POST', { email });
+export const acceptFriend = (id: number) => authed<Friends>(`/friends/${id}/accept`, 'POST');
+export const removeFriend = (id: number) => authed<Friends>(`/friends/${id}`, 'DELETE');
+export const getFriendCloset = (userId: number) => authed<FriendCloset>(`/friends/${userId}/closet`);

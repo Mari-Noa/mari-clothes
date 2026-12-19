@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -9,7 +10,7 @@ Color = Literal[
 ]  # fmt: skip
 Season = Literal["spring", "summer", "autumn", "winter"]
 Tag = Literal["everyday", "work", "sport", "party", "date", "formal"]
-PhotoSize = Literal["full", "thumb"]
+PhotoSize = Literal["full", "thumb", "cutout"]
 
 
 class Options(BaseModel):
@@ -60,3 +61,7 @@ class ItemOut(BaseModel):
     photo_status: str
     thumb_url: str | None
     photo_url: str | None
+    cutout_status: str = "none"
+    cutout_url: str | None = None
+    wear_count: int = 0
+    last_worn: date | None = None

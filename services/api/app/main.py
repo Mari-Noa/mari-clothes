@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.features.closet.routes import router as closet_router
+from app.features.friends.routes import router as friends_router
 from app.features.outfits.routes import router as outfits_router
 from app.features.users.routes import router as users_router
 from app.features.users.service import AuthError
@@ -30,6 +31,7 @@ def create_app() -> FastAPI:
     app.include_router(users_router)
     app.include_router(closet_router)
     app.include_router(outfits_router)
+    app.include_router(friends_router)
 
     Instrumentator().instrument(app).expose(app, include_in_schema=False)  # serves /metrics
     return app

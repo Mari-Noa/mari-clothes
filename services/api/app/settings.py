@@ -24,4 +24,6 @@ S3_SECRET_KEY = os.getenv("S3_SECRET_KEY", "")
 S3_BUCKET = os.getenv("S3_BUCKET", "photos")
 PHOTO_DIR = os.getenv("PHOTO_DIR", "./photos")
 
+# The background-removal model file; the Docker image downloads it. Missing file = photos keep their background.
+CUTOUT_MODEL = os.getenv("CUTOUT_MODEL", "./models/silueta.onnx")
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # nginx allows 10 MB too

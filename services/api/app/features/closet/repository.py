@@ -1,7 +1,9 @@
+from datetime import date
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.features.closet.models import Item, Section
+from app.features.closet.models import Item, Section, Wear
 
 
 class ClosetRepository:
@@ -41,11 +43,23 @@ class ClosetRepository:
         item = self.db.get(Item, item_id)
         return item if item and item.user_id == user_id else None
 
-    def add(self, obj: Item | Section) -> None:
+    def wear_stats(self, user_id: int) -> dict[int, tuple[int, date]]:
+        """item id → (times worn, last day worn), for every item this user has worn."""
+        rows = self.db.execute(
+            select(Wear.item_id, func.count(), func.max(Wear.worn_on))
+            .where(Wear.user_id == user_id)
+            .group_by(Wear.item_id)
+        )
+        return {item_id: (n, last) for item_id, n, last in rows}
+
+    def wear(self, item_id: int, day: date) -> Wear | None:
+        return self.db.scalar(select(Wear).where(Wear.item_id == item_id, Wear.worn_on == day))
+
+    def add(self, obj: Item | Section | Wear) -> None:
         self.db.add(obj)
         self.db.flush()
 
-    def delete(self, obj: Item | Section) -> None:
+    def delete(self, obj: Item | Section | Wear) -> None:
         self.db.delete(obj)
 
     def commit(self) -> None:

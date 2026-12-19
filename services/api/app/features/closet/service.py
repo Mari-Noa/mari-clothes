@@ -1,15 +1,17 @@
 from collections.abc import Callable
+from datetime import date
 
 from app.features.closet import photos
-from app.features.closet.models import Item, Section
+from app.features.closet.models import Item, Section, Wear
 from app.features.closet.repository import ClosetRepository
 from app.features.closet.schemas import ItemIn, ItemOut, ItemPatch, SectionOut
 from app.features.users.service import AuthError
 from app.infra.storage import PhotoStorage
 
 
-def to_out(item: Item) -> ItemOut:
+def to_out(item: Item, wears: tuple[int, date | None] = (0, None)) -> ItemOut:
     ready = item.photo_status == "ready"
+    cutout = ready and item.cutout_status == "ready"
     return ItemOut(
         id=item.id,
         name=item.name,
@@ -21,14 +23,24 @@ def to_out(item: Item) -> ItemOut:
         photo_status=item.photo_status,
         thumb_url=photos.signed_url(item.id, "thumb") if ready else None,
         photo_url=photos.signed_url(item.id, "full") if ready else None,
+        cutout_status=item.cutout_status,
+        cutout_url=photos.signed_url(item.id, "cutout") if cutout else None,
+        wear_count=wears[0],
+        last_worn=wears[1],
     )
 
 
 class ClosetService:
     """Closet rules. Gets its storage and job queue handed in, so tests can pass fakes."""
 
-    def __init__(self, repo: ClosetRepository, storage: PhotoStorage, enqueue: Callable[[int], None]):
-        self.repo, self.storage, self.enqueue = repo, storage, enqueue
+    def __init__(
+        self,
+        repo: ClosetRepository,
+        storage: PhotoStorage,
+        enqueue: Callable[[int], None],
+        enqueue_cutout: Callable[[int], None] = lambda _: None,
+    ):
+        self.repo, self.storage, self.enqueue, self.enqueue_cutout = repo, storage, enqueue, enqueue_cutout
 
     def sections(self, user_id: int) -> list[SectionOut]:
         return [
@@ -56,8 +68,9 @@ class ClosetService:
         color: str | None = None, season: str | None = None, tag: str | None = None,
     ) -> list[ItemOut]:  # fmt: skip
         # shortcut: colour/season/tag filters run in Python; move them into SQL past a few thousand items.
+        wears = self.repo.wear_stats(user_id)
         return [
-            to_out(i)
+            to_out(i, wears.get(i.id, (0, None)))
             for i in self.repo.items(user_id, section_id, search)
             if (not color or color in i.colors)
             and (not season or season in i.seasons)
@@ -69,6 +82,42 @@ class ClosetService:
         if not item:
             raise AuthError(404, "Item not found")
         return item
+
+    def item_out(self, user_id: int, item_id: int) -> ItemOut:
+        return to_out(self.item(user_id, item_id), self.repo.wear_stats(user_id).get(item_id, (0, None)))
+
+    def request_cutout(self, user_id: int, item_id: int) -> ItemOut:
+        """Queue background removal, e.g. for photos added before it existed."""
+        item = self.item(user_id, item_id)
+        if item.photo_status != "ready":
+            raise AuthError(409, "This item has no photo yet")
+        if item.cutout_status != "processing":
+            item.cutout_status = "processing"
+            self.repo.commit()
+            self.enqueue_cutout(item.id)
+        return self.item_out(user_id, item_id)
+
+    def remove_cutout(self, user_id: int, item_id: int) -> ItemOut:
+        """Go back to the original photo when the cut-out came out wrong."""
+        item = self.item(user_id, item_id)
+        self.storage.delete(photos.photo_key(user_id, item.id, "cutout"))
+        item.cutout_status = "none"
+        self.repo.commit()
+        return self.item_out(user_id, item_id)
+
+    def wear(self, user_id: int, item_id: int, day: date) -> ItemOut:
+        item = self.item(user_id, item_id)
+        if not self.repo.wear(item.id, day):  # wearing it twice in one day counts once
+            self.repo.add(Wear(user_id=user_id, item_id=item.id, worn_on=day))
+            self.repo.commit()
+        return self.item_out(user_id, item_id)
+
+    def unwear(self, user_id: int, item_id: int, day: date) -> ItemOut:
+        item = self.item(user_id, item_id)
+        if wear := self.repo.wear(item.id, day):
+            self.repo.delete(wear)
+            self.repo.commit()
+        return self.item_out(user_id, item_id)
 
     def add_item(self, user_id: int, data: ItemIn, photo: bytes | None) -> ItemOut:
         self._check_section(user_id, data.section_id)
@@ -92,11 +141,11 @@ class ClosetService:
             if value is not None or field == "brand":  # brand is the only field that can be cleared
                 setattr(item, field, value)
         self.repo.commit()
-        return to_out(item)
+        return self.item_out(user_id, item_id)
 
     def delete_item(self, user_id: int, item_id: int) -> None:
         item = self.item(user_id, item_id)
-        for size in photos.SIZES:
+        for size in [*photos.SIZES, "cutout"]:
             self.storage.delete(photos.photo_key(user_id, item.id, size))
         self.repo.delete(item)
         self.repo.commit()

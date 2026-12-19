@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, func
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infra.db import Base
@@ -31,4 +31,18 @@ class Item(Base):
     # none → processing → ready (or failed). The photo files are <user>/<item>-full.jpg and -thumb.jpg.
     photo_status: Mapped[str] = mapped_column(String(12), default="none")
     photo_bytes: Mapped[int] = mapped_column(default=0)
+    # The see-through version, <user>/<item>-cutout.png: none → processing → ready (or failed).
+    cutout_status: Mapped[str] = mapped_column(String(12), default="none", server_default="none")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Wear(Base):
+    """One row per item per day it was worn."""
+
+    __tablename__ = "wears"
+    __table_args__ = (UniqueConstraint("item_id", "worn_on"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
+    worn_on: Mapped[date] = mapped_column(Date)

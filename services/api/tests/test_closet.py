@@ -1,10 +1,15 @@
 import json
 from io import BytesIO
+from pathlib import Path
 
-from PIL import Image
+import pytest
+from PIL import Image, ImageDraw
 from pillow_heif import from_pillow
 
+from app import settings
 from tests.test_users import auth, signup
+
+PNG = b"\x89PNG\r\n\x1a\n fake cut-out"
 
 
 def photo(fmt="JPEG", size=(2400, 1800)) -> bytes:
@@ -130,3 +135,63 @@ def test_own_sections(client):
     add_item(client, headers, section_id=hats["id"])
     assert client.delete(f"/sections/{hats['id']}", headers=headers).status_code == 409
     assert client.delete("/sections/1", headers=headers).status_code == 404  # built-in ones stay
+
+
+def test_photos_get_a_see_through_cutout(client, monkeypatch, tmp_path):
+    from app.features.closet import cutout
+
+    (tmp_path / "model.onnx").touch()
+    monkeypatch.setattr(settings, "CUTOUT_MODEL", str(tmp_path / "model.onnx"))
+    monkeypatch.setattr(cutout, "cut_out", lambda jpeg: PNG)  # the real model is tested on its own below
+    headers = auth(signup(client).json())
+    item = add_item(client, headers, photo()).json()
+    item = client.get(f"/items/{item['id']}", headers=headers).json()
+    assert item["cutout_status"] == "ready"
+    answer = client.get(item["cutout_url"])
+    assert answer.headers["content-type"] == "image/png" and answer.content == PNG
+
+    item = client.delete(f"/items/{item['id']}/cutout", headers=headers).json()  # it came out wrong
+    assert (item["cutout_status"], item["cutout_url"]) == ("none", None)
+    assert client.get(answer.url).status_code == 404
+
+    item = client.post(f"/items/{item['id']}/cutout", headers=headers).json()  # try again
+    assert client.get(f"/items/{item['id']}", headers=headers).json()["cutout_status"] == "ready"
+
+
+def test_no_model_means_no_cutout(client):
+    headers = auth(signup(client).json())
+    item = add_item(client, headers, photo()).json()
+    item = client.get(f"/items/{item['id']}", headers=headers).json()
+    assert (item["photo_status"], item["cutout_status"], item["cutout_url"]) == ("ready", "none", None)
+    no_photo = add_item(client, headers).json()
+    assert client.post(f"/items/{no_photo['id']}/cutout", headers=headers).status_code == 409
+
+
+@pytest.mark.skipif(not Path(settings.CUTOUT_MODEL).exists(), reason="model not downloaded")
+def test_real_model_cuts_out_a_shirt():
+    from app.features.closet import cutout
+
+    img = Image.new("RGB", (600, 600), (235, 235, 230))
+    ImageDraw.Draw(img).polygon([(180, 120), (420, 120), (500, 220), (430, 260), (420, 520), (180, 520),
+                                 (170, 260), (100, 220)], fill=(200, 40, 50))  # fmt: skip
+    out = BytesIO()
+    img.save(out, "JPEG")
+    png = Image.open(BytesIO(cutout.cut_out(out.getvalue())))
+    assert png.mode == "RGBA" and png.size[0] < 600  # trimmed to the shirt
+    assert png.getpixel((png.size[0] // 2, png.size[1] // 2))[3] > 200  # the shirt stays solid
+
+
+def test_wear_tracking(client):
+    headers = auth(signup(client).json())
+    item = add_item(client, headers).json()
+    for day in ["2026-12-01", "2026-12-10", "2026-12-10"]:  # twice on one day counts once
+        item = client.post(f"/items/{item['id']}/wears?day={day}", headers=headers).json()
+    assert (item["wear_count"], item["last_worn"]) == (2, "2026-12-10")
+    listed = client.get("/items", headers=headers).json()[0]
+    assert (listed["wear_count"], listed["last_worn"]) == (2, "2026-12-10")
+
+    item = client.delete(f"/items/{item['id']}/wears/2026-12-10", headers=headers).json()  # undo
+    assert (item["wear_count"], item["last_worn"]) == (1, "2026-12-01")
+
+    other = auth(signup(client, email="other@example.com").json())
+    assert client.post(f"/items/{item['id']}/wears", headers=other).status_code == 404

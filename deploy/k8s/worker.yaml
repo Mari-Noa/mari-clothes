@@ -1,4 +1,4 @@
-# Does the slow photo work (resize, remove GPS, HEIC to JPEG) so uploads answer fast.
+# Does the slow photo work (resize, remove GPS, HEIC to JPEG, remove backgrounds) so uploads answer fast.
 # Same image as the API, different start command.
 apiVersion: apps/v1
 kind: Deployment
@@ -34,5 +34,5 @@ spec:
             - name: S3_SECRET_KEY
               valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: s3-secret-key}}
           resources:
-            requests: {cpu: 50m, memory: 128Mi}
-            limits: {memory: 384Mi}
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 768Mi}  # the background-removal model needs ~300 MB while it works

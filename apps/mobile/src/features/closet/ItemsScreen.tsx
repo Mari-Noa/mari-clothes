@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { getItems, photoSrc, type Item, type ItemFilters, type Options, type Section } from '../../api/client';
+import { getItems, type Item, type ItemFilters, type Options, type Section } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Chip, ChipRow, Display, FadeIn, Field, Kicker, PressCard, swatches, Tag, Text, label } from '../../ui';
+import { ItemPhoto } from './ItemPhoto';
 
 type Props = {
   title: string;
@@ -31,9 +32,9 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
     return () => clearTimeout(timer);
   }, [filters]);
 
-  // A new photo is processed in the background: check again until it's ready.
+  // A new photo (and its cut-out) is made in the background: check again until it's ready.
   useEffect(() => {
-    if (!items?.some((i) => i.photo_status === 'processing')) return;
+    if (!items?.some((i) => i.photo_status === 'processing' || i.cutout_status === 'processing')) return;
     const timer = setTimeout(() => getItems(filters).then(setItems, () => {}), 2000);
     return () => clearTimeout(timer);
   }, [items, filters]);
@@ -60,7 +61,7 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
             ]}
           >
             {item.thumb_url ? (
-              <Image source={{ uri: photoSrc(item.thumb_url) }} style={styles.fill} />
+              <ItemPhoto item={item} />
             ) : item.photo_status === 'processing' ? (
               <>
                 <ActivityIndicator color={c.accent} />
@@ -175,7 +176,6 @@ const styles = StyleSheet.create({
   column: { flex: 1, gap: 12 },
   card: { padding: 0 },
   photo: { width: '100%', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, resizeMode: 'cover' },
   info: { paddingHorizontal: 12, paddingVertical: 10, gap: 3 },
   name: { fontSize: 14, fontWeight: '600' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },

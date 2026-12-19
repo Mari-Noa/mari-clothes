@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
@@ -20,8 +21,8 @@ from app.features.closet.schemas import (
     SectionOut,
     Tag,
 )  # fmt: skip
-from app.features.closet.service import ClosetService, to_out
-from app.features.closet.tasks import process_photo
+from app.features.closet.service import ClosetService
+from app.features.closet.tasks import make_cutout, process_photo
 from app.features.users.routes import CurrentUser
 from app.infra.db import get_db
 from app.infra.storage import get_storage
@@ -30,7 +31,7 @@ router = APIRouter()
 
 
 def get_service(db: Annotated[Session, Depends(get_db)]) -> ClosetService:
-    return ClosetService(ClosetRepository(db), get_storage(), process_photo.delay)
+    return ClosetService(ClosetRepository(db), get_storage(), process_photo.delay, make_cutout.delay)
 
 
 Service = Annotated[ClosetService, Depends(get_service)]
@@ -84,7 +85,7 @@ async def add_item(
 
 @router.get("/items/{item_id}")
 def item(item_id: int, user: CurrentUser, service: Service) -> ItemOut:
-    return to_out(service.item(user.id, item_id))
+    return service.item_out(user.id, item_id)
 
 
 @router.patch("/items/{item_id}")
@@ -98,6 +99,27 @@ def delete_item(item_id: int, user: CurrentUser, service: Service) -> Response:
     return Response(status_code=204)
 
 
+@router.post("/items/{item_id}/cutout", status_code=202)
+def request_cutout(item_id: int, user: CurrentUser, service: Service) -> ItemOut:
+    return service.request_cutout(user.id, item_id)
+
+
+@router.delete("/items/{item_id}/cutout")
+def remove_cutout(item_id: int, user: CurrentUser, service: Service) -> ItemOut:
+    return service.remove_cutout(user.id, item_id)
+
+
+@router.post("/items/{item_id}/wears")
+def wear(item_id: int, user: CurrentUser, service: Service, day: date | None = None) -> ItemOut:
+    """Mark the item as worn, today unless a day is given."""
+    return service.wear(user.id, item_id, day or date.today())
+
+
+@router.delete("/items/{item_id}/wears/{day}")
+def unwear(item_id: int, day: date, user: CurrentUser, service: Service) -> ItemOut:
+    return service.unwear(user.id, item_id, day)
+
+
 @router.get("/items/{item_id}/photo/{size}")
 def photo(
     item_id: int, size: PhotoSize, expires: int, sig: str, db: Annotated[Session, Depends(get_db)]
@@ -106,5 +128,8 @@ def photo(
     item = db.get(Item, item_id)
     if not photos.check_signature(item_id, size, expires, sig) or not item or item.photo_status != "ready":
         raise HTTPException(404, "Photo not found")
+    if size == "cutout" and item.cutout_status != "ready":
+        raise HTTPException(404, "Photo not found")
     data = get_storage().load(photos.photo_key(item.user_id, item.id, size))
-    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+    media = "image/png" if size == "cutout" else "image/jpeg"
+    return Response(data, media_type=media, headers={"Cache-Control": "private, max-age=3600"})
