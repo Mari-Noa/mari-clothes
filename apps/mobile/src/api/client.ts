@@ -124,9 +124,9 @@ export const getItem = (id: number) => authed<Item>(`/items/${id}`);
 export const updateItem = (id: number, fields: Partial<ItemFields>) => authed<Item>(`/items/${id}`, 'PATCH', fields);
 export const deleteItem = (id: number) => authed<void>(`/items/${id}`, 'DELETE');
 
-export function addItem(fields: ItemFields, photo: Photo | null) {
+export function addItem(fields: ItemFields, photo: Photo | null, removeBackground = true) {
   const form = new FormData();
-  form.append('data', JSON.stringify(fields));
+  form.append('data', JSON.stringify({ ...fields, remove_background: removeBackground }));
   if (photo?.blob) form.append('photo', photo.blob, 'photo.jpg');
   // React Native's FormData sends a local file when given { uri, name, type }.
   else if (photo) form.append('photo', { uri: photo.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);

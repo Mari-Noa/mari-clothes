@@ -158,6 +158,18 @@ def test_photos_get_a_see_through_cutout(client, monkeypatch, tmp_path):
     assert client.get(f"/items/{item['id']}", headers=headers).json()["cutout_status"] == "ready"
 
 
+def test_keep_the_background_when_asked(client, monkeypatch, tmp_path):
+    from app.features.closet import cutout
+
+    (tmp_path / "model.onnx").touch()
+    monkeypatch.setattr(settings, "CUTOUT_MODEL", str(tmp_path / "model.onnx"))
+    monkeypatch.setattr(cutout, "cut_out", lambda jpeg: PNG)
+    headers = auth(signup(client).json())
+    item = add_item(client, headers, photo(), remove_background=False).json()
+    item = client.get(f"/items/{item['id']}", headers=headers).json()
+    assert (item["photo_status"], item["cutout_status"]) == ("ready", "none")
+
+
 def test_no_model_means_no_cutout(client):
     headers = auth(signup(client).json())
     item = add_item(client, headers, photo()).json()

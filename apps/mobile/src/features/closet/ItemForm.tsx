@@ -3,7 +3,10 @@ import { Image, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   addItem,
+  cardPhoto,
+  keepOriginalPhoto,
   photoSrc,
+  removeBackground,
   updateItem,
   type Item,
   type ItemFields,
@@ -36,6 +39,8 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
     tags: item?.tags ?? [],
   });
   const [photo, setPhoto] = useState<Photo | null>(null);
+  const hadCutout = Boolean(item && (item.cutout_url || item.cutout_status === 'processing'));
+  const [cutout, setCutout] = useState(item ? hadCutout : true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const c = theme.colors;
@@ -59,14 +64,19 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
     setError(null);
     try {
       const clean = { ...fields, name: fields.name.trim(), brand: fields.brand?.trim() || null };
-      onDone(item ? await updateItem(item.id, clean) : await addItem(clean, photo));
+      if (!item) return onDone(await addItem(clean, photo, cutout));
+      let saved = await updateItem(item.id, clean);
+      if (cutout !== hadCutout) saved = await (cutout ? removeBackground(item.id) : keepOriginalPhoto(item.id));
+      onDone(saved);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
     }
   }
 
-  const preview = photo?.uri ?? (item?.thumb_url ? photoSrc(item.thumb_url) : null);
+  const shown = item && cardPhoto(item);
+  const preview = photo?.uri ?? (shown ? photoSrc(shown) : null);
+  const hasPhoto = Boolean(photo || item?.photo_status === 'ready');
   const step = (n: number, text: string) => (
     <View style={styles.step}>
       <Text style={[styles.stepNo, { backgroundColor: c.soft }]}>{n}</Text>
@@ -109,6 +119,17 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
             <View style={styles.grow}>
               <Button kind="soft" title="From gallery" onPress={() => choose('library')} />
             </View>
+          </View>
+        )}
+
+        {hasPhoto && (
+          <View style={styles.cutout}>
+            <Chip label="✂ Remove the background" selected={cutout} onPress={() => setCutout(!cutout)} />
+            <Text style={[styles.cutoutNote, { color: c.muted }]}>
+              {cutout
+                ? 'Saved as a cut-out, a few seconds after you save. The original is kept too.'
+                : 'Saved as the photo you took.'}
+            </Text>
           </View>
         )}
 
@@ -182,6 +203,8 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
 }
 
 const styles = StyleSheet.create({
+  cutout: { gap: 6, alignItems: 'flex-start' },
+  cutoutNote: { fontSize: 13 },
   screen: { flex: 1 },
   form: { gap: 14, paddingBottom: 24, paddingRight: 8 },
   back: { alignSelf: 'flex-start', marginLeft: -12 },

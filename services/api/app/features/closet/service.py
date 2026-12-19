@@ -123,7 +123,12 @@ class ClosetService:
         self._check_section(user_id, data.section_id)
         if photo is not None and not photos.is_image(photo):
             raise AuthError(422, "That file is not a photo we can read")
-        item = Item(user_id=user_id, **data.model_dump(), photo_status="processing" if photo else "none")
+        item = Item(
+            user_id=user_id,
+            **data.model_dump(exclude={"remove_background"}),
+            photo_status="processing" if photo else "none",
+            cutout_status="wanted" if photo and data.remove_background else "none",  # made after the photo
+        )
         self.repo.add(item)
         if photo:
             self.storage.save(photos.upload_key(user_id, item.id), photo)

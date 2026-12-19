@@ -18,7 +18,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Chip, ChipRow, Display, FadeIn, Kicker, Text, label, useToast } from '../../ui';
 import { OutfitCard } from './OutfitCard';
 
-const SKY: Record<string, string> = {
+export const SKY: Record<string, string> = {
   sunny: '☀️',
   'partly cloudy': '⛅',
   foggy: '🌫️',

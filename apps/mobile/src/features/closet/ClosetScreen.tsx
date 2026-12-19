@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { addSection, getItems, getOptions, getSections, type Item, type Options, type Section } from '../../api/client';
+import {
+  addSection,
+  getItems,
+  getOptions,
+  getSections,
+  getToday,
+  type Item,
+  type Options,
+  type Section,
+  type Suggestion,
+  type Weather,
+} from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Display, FadeIn, Field, Kicker, PressCard, Tag, Text, useToast } from '../../ui';
+import { SKY } from '../outfits/OutfitsScreen';
 import { ItemForm } from './ItemForm';
 import { ItemPhoto } from './ItemPhoto';
 import { ItemScreen } from './ItemScreen';
@@ -24,6 +36,10 @@ const greeting = () => {
 
 /** The closet: the sections first, then the items in one, then one item. */
 export function ClosetScreen({ userName }: { userName: string }) {
+  const [today, setToday] = useState<{ weather: Weather | null; ideas: Suggestion[] } | null>(null);
+  useEffect(() => {
+    getToday(1).then(setToday, () => {}); // the home page works without it
+  }, []);
   const { theme } = useTheme();
   const toast = useToast();
   const { width } = useWindowDimensions();
@@ -120,6 +136,25 @@ export function ClosetScreen({ userName }: { userName: string }) {
         <Display size={width > 500 ? 44 : 36}>My closet</Display>
       </FadeIn>
 
+      {today?.weather && (
+        <FadeIn index={1} style={[styles.weather, { backgroundColor: c.soft, borderRadius: theme.radius }]}>
+          <Text style={styles.sky}>{SKY[today.weather.sky] ?? '🌤️'}</Text>
+          <View style={styles.weatherText}>
+            <Text style={styles.weatherTitle}>
+              {Math.round(today.weather.high)}° and {today.weather.sky} in {today.weather.city}
+            </Text>
+            <Text style={{ color: c.muted }} numberOfLines={2}>
+              {today.ideas[0]
+                ? `Wear today: ${today.ideas[0].items.map((i) => i.name).join(' + ')}`
+                : 'Add a top and a bottom to get an outfit for today'}
+            </Text>
+          </View>
+        </FadeIn>
+      )}
+      {today && !today.weather && (
+        <Text style={{ color: c.muted }}>Add your city on the Me tab to see today's weather and an outfit for it.</Text>
+      )}
+
       <FadeIn index={1}>
         <PressCard
           tint={c.soft}
@@ -209,6 +244,10 @@ export function ClosetScreen({ userName }: { userName: string }) {
 }
 
 const styles = StyleSheet.create({
+  weather: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
+  sky: { fontSize: 34 },
+  weatherText: { flex: 1, gap: 2 },
+  weatherTitle: { fontWeight: '700', fontSize: 16 },
   screen: { gap: 24, paddingBottom: 32 },
   grow: { flex: 1, gap: 2 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 20 },

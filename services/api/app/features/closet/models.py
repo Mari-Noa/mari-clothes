@@ -31,7 +31,7 @@ class Item(Base):
     # none → processing → ready (or failed). The photo files are <user>/<item>-full.jpg and -thumb.jpg.
     photo_status: Mapped[str] = mapped_column(String(12), default="none")
     photo_bytes: Mapped[int] = mapped_column(default=0)
-    # The see-through version, <user>/<item>-cutout.png: none → processing → ready (or failed).
+    # The see-through version, <user>/<item>-cutout.png: none, or wanted → processing → ready (or failed).
     cutout_status: Mapped[str] = mapped_column(String(12), default="none", server_default="none")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

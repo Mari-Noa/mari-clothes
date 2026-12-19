@@ -37,6 +37,7 @@ class ItemIn(BaseModel):
     colors: list[Color] = []
     seasons: list[Season] = []
     tags: list[Tag] = []
+    remove_background: bool = True  # make a see-through cut-out of the photo
 
 
 class ItemPatch(BaseModel):

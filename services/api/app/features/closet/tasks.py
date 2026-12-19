@@ -25,8 +25,8 @@ def process_photo(item_id: int) -> None:
             for size, data in versions.items():
                 storage.save(photos.photo_key(item.user_id, item.id, size), data)
             item.photo_status, item.photo_bytes = "ready", sum(len(v) for v in versions.values())
-            if os.path.exists(settings.CUTOUT_MODEL):
-                item.cutout_status = "processing"
+            if item.cutout_status == "wanted":
+                item.cutout_status = "processing" if os.path.exists(settings.CUTOUT_MODEL) else "none"
         except Exception:
             log.exception("photo for item %s could not be processed", item_id)
             item.photo_status = "failed"
