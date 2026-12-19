@@ -1,22 +1,27 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { getItems, photoSrc, type Item, type ItemFilters, type Options } from '../../api/client';
+import { getItems, photoSrc, type Item, type ItemFilters, type Options, type Section } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Button, Chip, ChipRow, Field, label } from '../../ui';
+import { Button, Chip, ChipRow, Display, FadeIn, Field, Kicker, PressCard, swatches, Tag, Text, label } from '../../ui';
 
 type Props = {
   title: string;
   sectionId?: number;
+  sections: Section[];
   options: Options;
   onOpen: (item: Item) => void;
   onAdd: () => void;
   onBack: () => void;
 };
 
-/** A grid of items in one section (or the whole closet), with search and colour/season/tag filters. */
-export function ItemsScreen({ title, sectionId, options, onOpen, onAdd, onBack }: Props) {
+// Photo heights vary from card to card, so the wall looks like a pinboard and not a spreadsheet.
+const SHAPES = [3 / 4, 1, 4 / 5, 2 / 3, 5 / 6, 1];
+
+/** A photo wall of the items in one section (or the whole closet), with search and filters. */
+export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd, onBack }: Props) {
   const { theme } = useTheme();
+  const { width } = useWindowDimensions();
   const [filters, setFilters] = useState<ItemFilters>({ section_id: sectionId });
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,79 +40,152 @@ export function ItemsScreen({ title, sectionId, options, onOpen, onAdd, onBack }
 
   const pick = (key: 'color' | 'season' | 'tag', word: string) =>
     setFilters({ ...filters, [key]: filters[key] === word ? undefined : word });
+  const filtering = Boolean(filters.q || filters.color || filters.season || filters.tag);
+
+  const c = theme.colors;
+  const cols = width > 900 ? 4 : width > 600 ? 3 : 2;
+  const sectionName = (id: number) => sections.find((s) => s.id === id)?.name;
+  // Deal the items into columns one by one, like laying photos on a table.
+  const columns = Array.from({ length: cols }, (_, col) => (items ?? []).filter((_, i) => i % cols === col));
+
+  const card = (item: Item) => {
+    const i = items!.indexOf(item);
+    return (
+      <FadeIn key={item.id} index={i}>
+        <PressCard onPress={() => onOpen(item)} accessibilityLabel={item.name} style={styles.card}>
+          <View
+            style={[
+              styles.photo,
+              { aspectRatio: SHAPES[i % SHAPES.length], backgroundColor: c.tiles[i % c.tiles.length] },
+            ]}
+          >
+            {item.thumb_url ? (
+              <Image source={{ uri: photoSrc(item.thumb_url) }} style={styles.fill} />
+            ) : item.photo_status === 'processing' ? (
+              <>
+                <ActivityIndicator color={c.accent} />
+                <Kicker>Getting ready…</Kicker>
+              </>
+            ) : (
+              <Kicker>{item.photo_status === 'failed' ? 'Photo failed' : 'No photo'}</Kicker>
+            )}
+          </View>
+          <View style={styles.info}>
+            <Text numberOfLines={1} style={styles.name}>
+              {item.name}
+            </Text>
+            <View style={styles.meta}>
+              <Text numberOfLines={1} style={[styles.sub, { color: c.muted }]}>
+                {sectionId ? (item.brand ?? ' ') : sectionName(item.section_id)}
+              </Text>
+              {item.colors.slice(0, 4).map((col) => (
+                <View
+                  key={col}
+                  style={[
+                    styles.dot,
+                    col === 'multicolor'
+                      ? ({ backgroundImage: swatches.multicolor } as object)
+                      : { backgroundColor: swatches[col] },
+                  ]}
+                />
+              ))}
+            </View>
+          </View>
+        </PressCard>
+      </FadeIn>
+    );
+  };
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <Button quiet title="‹ Back" onPress={onBack} />
-        <Text style={[styles.title, { color: theme.colors.text }]}>{title}</Text>
+      {/* shortcut: renders every item at once, switch to a virtualised list when a closet passes a few hundred items */}
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.back}>
+          <Button quiet title="← Closet" onPress={onBack} />
+        </View>
+        <FadeIn style={styles.header}>
+          <Display size={width > 500 ? 40 : 32} style={styles.grow}>
+            {title}
+          </Display>
+          {items && <Tag>{items.length === 1 ? '1 item' : `${items.length} items`}</Tag>}
+        </FadeIn>
+
+        <Field
+          label="Search"
+          value={filters.q ?? ''}
+          onChangeText={(q) => setFilters({ ...filters, q })}
+          placeholder="Jeans, Zara, linen…"
+        />
+        <ChipRow>
+          {options.colors.map((col) => (
+            <Chip
+              key={col}
+              label={label(col)}
+              swatch={swatches[col]}
+              selected={filters.color === col}
+              onPress={() => pick('color', col)}
+            />
+          ))}
+        </ChipRow>
+        <ChipRow>
+          {filtering && <Chip label="✕ Clear" selected onPress={() => setFilters({ section_id: sectionId })} />}
+          {options.seasons.map((s) => (
+            <Chip key={s} label={label(s)} selected={filters.season === s} onPress={() => pick('season', s)} />
+          ))}
+          {options.tags.map((t) => (
+            <Chip key={t} label={label(t)} selected={filters.tag === t} onPress={() => pick('tag', t)} />
+          ))}
+        </ChipRow>
+
+        {error && <Text style={{ color: c.danger }}>{error}</Text>}
+        {!items && !error && <ActivityIndicator color={c.accent} />}
+        {items?.length === 0 && (
+          <FadeIn style={[styles.empty, { backgroundColor: c.soft, borderRadius: theme.radius }]}>
+            <Display size={24}>{filtering ? 'Nothing matches' : 'Nothing here yet'}</Display>
+            <Text style={{ color: c.muted }}>
+              {filtering ? 'Try fewer filters.' : 'Take a photo of something you own to add it here.'}
+            </Text>
+            {!filtering && <Button title="Add your first item" onPress={onAdd} />}
+          </FadeIn>
+        )}
+
+        <View style={styles.wall}>
+          {columns.map((list, col) => (
+            <View key={col} style={styles.column}>
+              {list.map(card)}
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+      <View style={styles.fab}>
         <Button title="+ Add" onPress={onAdd} />
       </View>
-      <Field
-        label="Search"
-        value={filters.q ?? ''}
-        onChangeText={(q) => setFilters({ ...filters, q })}
-        placeholder="Name"
-      />
-      <ChipRow>
-        {options.colors.map((c) => (
-          <Chip key={c} label={label(c)} selected={filters.color === c} onPress={() => pick('color', c)} />
-        ))}
-      </ChipRow>
-      <ChipRow>
-        {options.seasons.map((s) => (
-          <Chip key={s} label={label(s)} selected={filters.season === s} onPress={() => pick('season', s)} />
-        ))}
-        {options.tags.map((t) => (
-          <Chip key={t} label={label(t)} selected={filters.tag === t} onPress={() => pick('tag', t)} />
-        ))}
-      </ChipRow>
-      {error && <Text style={{ color: theme.colors.danger }}>{error}</Text>}
-      {!items && !error && <ActivityIndicator color={theme.colors.accent} />}
-      {items?.length === 0 && (
-        <Text style={{ color: theme.colors.muted }}>Nothing here yet. Tap “+ Add” to add your first item.</Text>
-      )}
-      <FlatList
-        data={items ?? []}
-        keyExtractor={(i) => String(i.id)}
-        numColumns={3}
-        columnWrapperStyle={styles.gridRow}
-        contentContainerStyle={styles.grid}
-        renderItem={({ item }) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={item.name}
-            onPress={() => onOpen(item)}
-            style={styles.cell}
-          >
-            <View style={[styles.thumb, { backgroundColor: theme.colors.background, borderRadius: theme.radius / 2 }]}>
-              {item.thumb_url ? (
-                <Image
-                  source={{ uri: photoSrc(item.thumb_url) }}
-                  style={[styles.thumb, { borderRadius: theme.radius / 2 }]}
-                />
-              ) : (
-                <Text style={{ color: theme.colors.muted }}>
-                  {item.photo_status === 'processing' ? 'Processing…' : 'No photo'}
-                </Text>
-              )}
-            </View>
-            <Text numberOfLines={1} style={{ color: theme.colors.text }}>
-              {item.name}
-            </Text>
-          </Pressable>
-        )}
-      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, gap: 12 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  title: { fontSize: 20, fontWeight: '600', flexShrink: 1 },
-  grid: { gap: 12, paddingBottom: 32 },
-  gridRow: { gap: 12 },
-  cell: { flex: 1 / 3, gap: 4 },
-  thumb: { width: '100%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
+  screen: { flex: 1 },
+  content: { gap: 14, paddingBottom: 96 },
+  back: { alignSelf: 'flex-start', marginLeft: -8 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  grow: { flex: 1 },
+  empty: { padding: 24, gap: 10, alignItems: 'flex-start' },
+  wall: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  column: { flex: 1, gap: 12 },
+  card: { padding: 0 },
+  photo: { width: '100%', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, resizeMode: 'cover' },
+  info: { paddingHorizontal: 12, paddingVertical: 10, gap: 3 },
+  name: { fontSize: 14, fontWeight: '600' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  sub: { flex: 1, fontSize: 12 },
+  dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: 'rgba(0,0,0,0.12)' },
+  fab: {
+    position: 'absolute',
+    right: 4,
+    bottom: 12,
+    boxShadow: '0px 8px 20px rgba(40, 30, 30, 0.18)',
+    borderRadius: 999,
+  },
 });

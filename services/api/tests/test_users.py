@@ -13,7 +13,7 @@ def test_signup_then_see_my_profile(client):
     response = signup(client)
     assert response.status_code == 201
     me = client.get("/me", headers=auth(response.json())).json()
-    assert me == {"id": 1, "email": "noa@example.com", "name": "Noa", "city": None, "theme": "normal"}
+    assert me == {"id": 1, "email": "noa@example.com", "name": "Noa", "city": None, "theme": "blush"}
 
 
 def test_signup_needs_a_valid_invite_code(client):
@@ -58,8 +58,8 @@ def test_logout_kills_the_refresh_token(client):
 
 def test_update_profile_changes_only_what_was_sent(client):
     headers = auth(signup(client).json())
-    me = client.patch("/me", headers=headers, json={"city": "Tel Aviv", "theme": "cyber"}).json()
-    assert (me["name"], me["city"], me["theme"]) == ("Noa", "Tel Aviv", "cyber")
+    me = client.patch("/me", headers=headers, json={"city": "Tel Aviv", "theme": "sage"}).json()
+    assert (me["name"], me["city"], me["theme"]) == ("Noa", "Tel Aviv", "sage")
     assert client.patch("/me", headers=headers, json={"theme": "pink"}).status_code == 422
 
 

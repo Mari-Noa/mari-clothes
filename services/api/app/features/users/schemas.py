@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-ThemeName = Literal["normal", "cyber", "girly"]
+ThemeName = Literal["blush", "sage", "lavender", "latte"]
 
 
 class SignupIn(BaseModel):

@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 
 import { getMe, logout, type User } from './src/api/client';
 import { AuthScreen } from './src/features/auth/AuthScreen';
@@ -8,6 +8,7 @@ import { ClosetScreen } from './src/features/closet/ClosetScreen';
 import { ProfileScreen } from './src/features/settings/ProfileScreen';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 import { themes, type ThemeName } from './src/theme/themes';
+import { Text, ToastProvider } from './src/ui';
 
 function Root() {
   const { theme, setThemeName } = useTheme();
@@ -25,53 +26,73 @@ function Root() {
     if (user && user.theme in themes) setThemeName(user.theme as ThemeName);
   }, [user, setThemeName]);
 
+  const c = theme.colors;
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      {user === undefined && <ActivityIndicator color={theme.colors.accent} />}
-      {user === null && <AuthScreen onLoggedIn={loadUser} />}
+    <SafeAreaView style={[styles.container, { backgroundColor: c.background }]}>
+      {user === undefined && <ActivityIndicator style={styles.grow} color={c.accent} />}
+      {user === null && (
+        <View style={[styles.grow, styles.center]}>
+          <AuthScreen onLoggedIn={loadUser} />
+        </View>
+      )}
       {user && (
-        <SafeAreaView style={styles.app}>
+        <View style={styles.grow}>
           <View style={styles.page}>
             {tab === 'closet' ? (
-              <ClosetScreen />
+              <ClosetScreen userName={user.name} />
             ) : (
               <ProfileScreen user={user} onChange={setUser} onLogout={() => logout().then(() => setUser(null))} />
             )}
           </View>
-          <View style={[styles.tabs, { borderColor: theme.colors.muted }]} accessibilityRole="tablist">
-            {(['closet', 'profile'] as const).map((name) => (
-              <Pressable
-                key={name}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: tab === name }}
-                onPress={() => setTab(name)}
-                style={styles.tab}
-              >
-                <Text style={{ color: tab === name ? theme.colors.accent : theme.colors.muted, fontWeight: '600' }}>
-                  {name === 'closet' ? 'Closet' : 'Profile'}
-                </Text>
-              </Pressable>
-            ))}
+          <View style={[styles.tabs, { backgroundColor: c.surface }]} accessibilityRole="tablist">
+            {(['closet', 'profile'] as const).map((name) => {
+              const active = tab === name;
+              return (
+                <Pressable
+                  key={name}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setTab(name)}
+                  style={[styles.tab, active && { backgroundColor: c.soft }]}
+                >
+                  <Text style={[styles.tabText, { color: active ? c.text : c.muted }]}>
+                    {name === 'closet' ? 'Closet' : 'Me'}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
-        </SafeAreaView>
+        </View>
       )}
-      <StatusBar style="auto" />
-    </View>
+      <StatusBar style="dark" />
+    </SafeAreaView>
   );
 }
 
 export default function App() {
   return (
     <ThemeProvider>
-      <Root />
+      <ToastProvider>
+        <Root />
+      </ToastProvider>
     </ThemeProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  app: { flex: 1, width: '100%', maxWidth: 720 },
-  page: { flex: 1, alignItems: 'stretch' },
-  tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 14 },
+  container: { flex: 1 },
+  grow: { flex: 1, width: '100%', maxWidth: 960, alignSelf: 'center' },
+  center: { alignItems: 'center', justifyContent: 'center', padding: 20 },
+  page: { flex: 1, paddingHorizontal: 20, paddingTop: 20 },
+  tabs: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginBottom: 14,
+    padding: 6,
+    gap: 6,
+    borderRadius: 999,
+    boxShadow: '0px 8px 24px rgba(40, 30, 30, 0.10)',
+  },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 999 },
+  tabText: { fontWeight: '600', fontSize: 15 },
 });

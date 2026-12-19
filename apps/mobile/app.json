@@ -23,8 +23,8 @@
       "output": "single",
       "name": "Mari Clothes",
       "shortName": "Closet",
-      "themeColor": "#3B6FE0",
-      "backgroundColor": "#F7F7F8"
+      "themeColor": "#FBF5F2",
+      "backgroundColor": "#FBF5F2"
     },
     "plugins": [
       "expo-secure-store"

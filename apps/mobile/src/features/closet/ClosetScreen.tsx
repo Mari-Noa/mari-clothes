@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { addSection, getOptions, getSections, type Item, type Options, type Section } from '../../api/client';
+import {
+  addSection,
+  getItems,
+  getOptions,
+  getSections,
+  photoSrc,
+  type Item,
+  type Options,
+  type Section,
+} from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Button, Field } from '../../ui';
+import { Button, Display, FadeIn, Field, Kicker, PressCard, Tag, Text, useToast } from '../../ui';
 import { ItemForm } from './ItemForm';
 import { ItemScreen } from './ItemScreen';
 import { ItemsScreen } from './ItemsScreen';
@@ -14,15 +23,29 @@ type Page =
   | { name: 'item'; item: Item; from: Page }
   | { name: 'form'; item?: Item; section?: Section; from: Page };
 
-/** The closet: sections first, then the items in one, then one item. */
-export function ClosetScreen() {
+const count = (n: number) => (n === 1 ? '1 item' : `${n} items`);
+
+const greeting = () => {
+  const hour = new Date().getHours();
+  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+};
+
+/** The closet: the sections first, then the items in one, then one item. */
+export function ClosetScreen({ userName }: { userName: string }) {
   const { theme } = useTheme();
+  const toast = useToast();
+  const { width } = useWindowDimensions();
   const [page, setPage] = useState<Page>({ name: 'sections' });
   const [sections, setSections] = useState<Section[] | null>(null);
+  const [latest, setLatest] = useState<Item[]>([]);
   const [options, setOptions] = useState<Options | null>(null);
+  const [adding, setAdding] = useState(false);
   const [newSection, setNewSection] = useState('');
 
-  const reload = useCallback(() => getSections().then(setSections), []);
+  const reload = useCallback(() => {
+    getSections().then(setSections);
+    getItems().then(setLatest, () => {});
+  }, []);
   useEffect(() => {
     reload();
     getOptions().then(setOptions);
@@ -40,6 +63,7 @@ export function ClosetScreen() {
         onCancel={() => setPage(page.from)}
         onDone={(item) => {
           reload();
+          toast(page.item ? 'Saved' : 'Added to your closet');
           setPage(page.from.name === 'item' ? { ...page.from, item } : page.from);
         }}
       />
@@ -54,6 +78,7 @@ export function ClosetScreen() {
         onEdit={() => setPage({ name: 'form', item: page.item, from: page })}
         onDeleted={() => {
           reload();
+          toast('Deleted');
           setPage(page.from);
         }}
       />
@@ -63,55 +88,153 @@ export function ClosetScreen() {
     return (
       <ItemsScreen
         key={page.section?.id ?? 'all'}
-        title={page.section?.name ?? 'All items'}
+        title={page.section?.name ?? 'Everything'}
         sectionId={page.section?.id}
+        sections={sections}
         options={options}
-        onBack={() => setPage({ name: 'sections' })}
+        onBack={() => (reload(), setPage({ name: 'sections' }))}
         onAdd={() => setPage({ name: 'form', section: page.section, from: page })}
         onOpen={(item) => setPage({ name: 'item', item, from: page })}
       />
     );
   }
 
+  async function createSection() {
+    const name = newSection.trim();
+    if (!name) return;
+    try {
+      await addSection(name);
+      setNewSection('');
+      setAdding(false);
+      reload();
+      toast(`Added ${name}`);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  }
+
+  const c = theme.colors;
   const total = sections.reduce((n, s) => n + s.item_count, 0);
+  const cardWidth = `${100 / (width > 760 ? 3 : 2)}%` as const;
+  const newIn = latest.filter((i) => i.thumb_url).slice(0, 10);
+
   return (
-    <FlatList
-      data={[{ id: 0, name: 'All items', custom: false, item_count: total } as Section, ...sections]}
-      keyExtractor={(s) => String(s.id)}
-      numColumns={2}
-      columnWrapperStyle={styles.gridRow}
-      contentContainerStyle={styles.grid}
-      ListHeaderComponent={<Text style={[styles.title, { color: theme.colors.text }]}>My closet</Text>}
-      renderItem={({ item: s }) => (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setPage({ name: 'items', section: s.id ? s : undefined })}
-          style={[styles.card, { backgroundColor: theme.colors.surface, borderRadius: theme.radius }]}
+    <ScrollView contentContainerStyle={styles.screen} showsVerticalScrollIndicator={false}>
+      <FadeIn>
+        <Kicker>
+          {greeting()}, {userName}
+        </Kicker>
+        <Display size={width > 500 ? 44 : 36}>My closet</Display>
+      </FadeIn>
+
+      <FadeIn index={1}>
+        <PressCard
+          tint={c.soft}
+          onPress={() => setPage({ name: 'items' })}
+          accessibilityLabel={`Everything, ${count(total)}`}
+          style={styles.hero}
         >
-          <Text style={[styles.cardTitle, { color: theme.colors.text }]}>{s.name}</Text>
-          <Text style={{ color: theme.colors.muted }}>{s.item_count === 1 ? '1 item' : `${s.item_count} items`}</Text>
-        </Pressable>
+          <View style={styles.grow}>
+            <Kicker>{count(total)}</Kicker>
+            <Display size={24}>See everything</Display>
+          </View>
+          <View style={[styles.heroArrow, { backgroundColor: c.accent }]}>
+            <Text style={{ color: c.onAccent, fontSize: 20 }}>→</Text>
+          </View>
+        </PressCard>
+      </FadeIn>
+
+      {newIn.length > 0 && (
+        <FadeIn index={2} style={styles.block}>
+          <Display size={22}>Recently added</Display>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+            {newIn.map((item, i) => (
+              <PressCard
+                key={item.id}
+                onPress={() => setPage({ name: 'item', item, from: page })}
+                accessibilityLabel={item.name}
+                style={styles.stripCard}
+              >
+                <Image
+                  source={{ uri: photoSrc(item.thumb_url!) }}
+                  style={[styles.stripPhoto, { backgroundColor: c.tiles[i % c.tiles.length] }]}
+                />
+                <Text numberOfLines={1} style={styles.stripName}>
+                  {item.name}
+                </Text>
+              </PressCard>
+            ))}
+          </ScrollView>
+        </FadeIn>
       )}
-      ListFooterComponent={
-        <View style={styles.footer}>
-          <Field label="New section" value={newSection} onChangeText={setNewSection} placeholder="Hats" />
-          <Button
-            quiet
-            title="Add section"
-            disabled={!newSection.trim()}
-            onPress={() => addSection(newSection.trim()).then(() => (setNewSection(''), reload()))}
-          />
+
+      <View style={styles.block}>
+        <Display size={22}>Sections</Display>
+        <View style={styles.grid}>
+          {sections.map((s, i) => (
+            <FadeIn key={s.id} index={i + 3} style={[styles.cell, { width: cardWidth }]}>
+              <PressCard
+                tint={c.tiles[i % c.tiles.length]}
+                onPress={() => setPage({ name: 'items', section: s })}
+                accessibilityLabel={`${s.name}, ${count(s.item_count)}`}
+                style={styles.section}
+              >
+                <Display size={19}>{s.name}</Display>
+                <Tag solid>{s.item_count > 0 ? count(s.item_count) : 'Empty'}</Tag>
+              </PressCard>
+            </FadeIn>
+          ))}
+          <View style={[styles.cell, { width: cardWidth }]}>
+            {adding ? (
+              <View style={[styles.section, styles.newSection, { borderColor: c.soft, borderRadius: theme.radius }]}>
+                <Field
+                  label="Section name"
+                  value={newSection}
+                  onChangeText={setNewSection}
+                  placeholder="Hats"
+                  autoFocus
+                  onSubmitEditing={createSection}
+                />
+                <Button title="Add" onPress={createSection} disabled={!newSection.trim()} />
+              </View>
+            ) : (
+              <PressCard
+                tint="transparent"
+                onPress={() => setAdding(true)}
+                style={[styles.section, styles.dashed, { borderColor: c.muted }]}
+              >
+                <Display size={30} style={{ color: c.muted }}>
+                  +
+                </Display>
+                <Kicker>New section</Kicker>
+              </PressCard>
+            )}
+          </View>
         </View>
-      }
-    />
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 24, fontWeight: '600', marginBottom: 12 },
-  grid: { gap: 12, paddingBottom: 32 },
-  gridRow: { gap: 12 },
-  card: { flex: 1 / 2, padding: 16, gap: 4 },
-  cardTitle: { fontSize: 16, fontWeight: '600' },
-  footer: { gap: 8, marginTop: 12 },
+  screen: { gap: 24, paddingBottom: 32 },
+  grow: { flex: 1, gap: 2 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 20 },
+  heroArrow: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  block: { gap: 12 },
+  strip: { gap: 12, paddingRight: 16, paddingBottom: 12, paddingTop: 2 },
+  stripCard: { width: 132, padding: 0 },
+  stripPhoto: { width: '100%', aspectRatio: 4 / 5 },
+  stripName: { fontSize: 13, fontWeight: '600', padding: 10 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
+  cell: { padding: 6 },
+  section: { minHeight: 116, justifyContent: 'space-between', gap: 8, padding: 16 },
+  dashed: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: 'none',
+  },
+  newSection: { borderWidth: 1.5, borderStyle: 'dashed' },
 });

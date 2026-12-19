@@ -14,7 +14,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(200))
     name: Mapped[str] = mapped_column(String(80))
     city: Mapped[str | None] = mapped_column(String(80))
-    theme: Mapped[str] = mapped_column(String(20), default="normal")
+    theme: Mapped[str] = mapped_column(String(20), default="blush")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

@@ -7,7 +7,7 @@ type ThemeContextValue = { theme: Theme; themeName: ThemeName; setThemeName: (na
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [themeName, setThemeName] = useState<ThemeName>('normal');
+  const [themeName, setThemeName] = useState<ThemeName>('blush');
   return (
     <ThemeContext.Provider value={{ theme: themes[themeName], themeName, setThemeName }}>
       {children}
