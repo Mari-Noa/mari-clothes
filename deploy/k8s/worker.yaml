@@ -1,0 +1,38 @@
+# Does the slow photo work (resize, remove GPS, HEIC to JPEG) so uploads answer fast.
+# Same image as the API, different start command.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  labels: {app: worker}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"  # after the database migration
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: worker}
+  template:
+    metadata:
+      labels: {app: worker}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      containers:
+        - name: worker
+          image: ghcr.io/mari-noa/mari-clothes-api
+          command: [celery, -A, app.worker, worker, --concurrency, "1", --loglevel, info]
+          env:
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: database-url}}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: jwt-secret}}
+            - {name: REDIS_URL, value: "redis://redis:6379/0"}
+            - {name: S3_ENDPOINT, value: "http://garage:3900"}
+            - name: S3_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: s3-access-key}}
+            - name: S3_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: s3-secret-key}}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 384Mi}

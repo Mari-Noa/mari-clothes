@@ -1,0 +1,80 @@
+# Garage: an S3-style store for the clothes photos, on Pi 1's USB drive.
+# After the first deploy it needs a one-time setup (see README, "Photos: one-time Garage setup").
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: garage
+data:
+  garage.toml: |
+    metadata_dir = "/var/lib/garage/meta"
+    data_dir = "/var/lib/garage/data"
+    db_engine = "sqlite"
+    replication_factor = 1
+
+    rpc_bind_addr = "0.0.0.0:3901"
+    rpc_public_addr = "127.0.0.1:3901"
+    # rpc_secret comes from the GARAGE_RPC_SECRET environment variable
+
+    [s3_api]
+    s3_region = "garage"
+    api_bind_addr = "0.0.0.0:3900"
+    root_domain = ".s3.garage"
+
+    [admin]
+    # Only reachable inside the cluster; serves /metrics for Grafana.
+    api_bind_addr = "0.0.0.0:3903"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: garage
+  labels: {app: garage}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: garage}
+  template:
+    metadata:
+      labels: {app: garage}
+      annotations:
+        checksum/config: v1  # bump when garage.toml changes, so the pod restarts
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: ediraspberrypi1
+      containers:
+        - name: garage
+          image: dxflrs/garage:v2.6.0
+          env:
+            - name: GARAGE_RPC_SECRET
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: garage-rpc-secret}}
+          ports:
+            - {name: s3, containerPort: 3900}
+            - {name: admin, containerPort: 3903}
+          readinessProbe:
+            tcpSocket: {port: 3900}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: config, mountPath: /etc/garage.toml, subPath: garage.toml}
+            - {name: data, mountPath: /var/lib/garage}
+      volumes:
+        - name: config
+          configMap: {name: garage}
+        - name: data
+          hostPath: {path: /mnt/usb/mari-clothes/garage, type: DirectoryOrCreate}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: garage
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "3903"
+spec:
+  selector: {app: garage}
+  ports:
+    - {name: s3, port: 3900, targetPort: 3900}
+    - {name: admin, port: 3903, targetPort: 3903}

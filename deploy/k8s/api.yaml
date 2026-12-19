@@ -37,6 +37,12 @@ spec:
               valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: jwt-secret}}
             - name: INVITE_CODES
               valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: invite-codes}}
+            - {name: REDIS_URL, value: "redis://redis:6379/0"}
+            - {name: S3_ENDPOINT, value: "http://garage:3900"}
+            - name: S3_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: s3-access-key}}
+            - name: S3_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: s3-secret-key}}
           ports:
             - containerPort: 8000
           readinessProbe:

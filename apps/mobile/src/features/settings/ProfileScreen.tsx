@@ -1,13 +1,21 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { updateMe, type User } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { themes, type ThemeName } from '../../theme/themes';
-import { Button, Field } from '../../ui';
+import { Button, Chip, ChipRow, Field } from '../../ui';
 
 /** Name, city (for weather outfits later) and app theme. */
-export function ProfileScreen({ user, onChange, onLogout }: { user: User; onChange: (u: User) => void; onLogout: () => void }) {
+export function ProfileScreen({
+  user,
+  onChange,
+  onLogout,
+}: {
+  user: User;
+  onChange: (u: User) => void;
+  onLogout: () => void;
+}) {
   const { theme } = useTheme();
   const [name, setName] = useState(user.name);
   const [city, setCity] = useState(user.city ?? '');
@@ -30,23 +38,11 @@ export function ProfileScreen({ user, onChange, onLogout }: { user: User; onChan
       <Field label="Name" value={name} onChangeText={setName} />
       <Field label="City (for weather outfits)" value={city} onChangeText={setCity} placeholder="Tel Aviv" />
       <Text style={{ color: theme.colors.muted }}>Theme</Text>
-      <View style={styles.row} accessibilityRole="radiogroup">
+      <ChipRow>
         {(Object.keys(themes) as ThemeName[]).map((key) => (
-          <Pressable
-            key={key}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: themeName === key }}
-            onPress={() => setThemeName(key)}
-            style={[
-              styles.chip,
-              { borderRadius: theme.radius, borderColor: theme.colors.accent },
-              themeName === key && { backgroundColor: theme.colors.accent },
-            ]}
-          >
-            <Text style={{ color: themeName === key ? '#FFFFFF' : theme.colors.accent }}>{themes[key].name}</Text>
-          </Pressable>
+          <Chip key={key} label={themes[key].name} selected={themeName === key} onPress={() => setThemeName(key)} />
         ))}
-      </View>
+      </ChipRow>
       {message && <Text style={{ color: message.ok ? theme.colors.muted : theme.colors.danger }}>{message.text}</Text>}
       <Button title="Save" onPress={save} />
       <Button quiet title="Log out" onPress={onLogout} />
@@ -57,6 +53,4 @@ export function ProfileScreen({ user, onChange, onLogout }: { user: User; onChan
 const styles = StyleSheet.create({
   card: { padding: 24, gap: 12, width: '100%', maxWidth: 400 },
   title: { fontSize: 24, fontWeight: '600' },
-  row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  chip: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 6 },
 });

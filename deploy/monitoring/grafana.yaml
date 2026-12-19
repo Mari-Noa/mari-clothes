@@ -1906,6 +1906,790 @@ spec:
                  ]
                 }
 
+            mari-storage:
+              json: |
+                {
+                 "title": "Mari Clothes: Storage",
+                 "uid": "mari-storage",
+                 "schemaVersion": 39,
+                 "editable": true,
+                 "time": {
+                  "from": "now-6h",
+                  "to": "now"
+                 },
+                 "refresh": "30s",
+                 "tags": [
+                  "mari-clothes"
+                 ],
+                 "templating": {
+                  "list": []
+                 },
+                 "panels": [
+                  {
+                   "id": 1,
+                   "type": "row",
+                   "title": "USB drive on Pi 1 (Postgres, photos, queue)",
+                   "collapsed": false,
+                   "gridPos": {
+                    "x": 0,
+                    "y": 0,
+                    "w": 24,
+                    "h": 1
+                   },
+                   "panels": []
+                  },
+                  {
+                   "id": 2,
+                   "title": "USB drive used",
+                   "type": "gauge",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 1,
+                    "w": 5,
+                    "h": 7
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "100 * (1 - max(node_filesystem_avail_bytes{mountpoint=\"/mnt/usb\"}) / max(node_filesystem_size_bytes{mountpoint=\"/mnt/usb\"}))",
+                     "legendFormat": "",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "min": 0,
+                     "max": 100,
+                     "thresholds": {
+                      "mode": "absolute",
+                      "steps": [
+                       {
+                        "color": "green",
+                        "value": null
+                       },
+                       {
+                        "color": "orange",
+                        "value": 70
+                       },
+                       {
+                        "color": "red",
+                        "value": 85
+                       }
+                      ]
+                     },
+                     "unit": "percent"
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 3,
+                   "title": "Free on USB drive",
+                   "type": "stat",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 5,
+                    "y": 1,
+                    "w": 4,
+                    "h": 7
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max(node_filesystem_avail_bytes{mountpoint=\"/mnt/usb\"})",
+                     "legendFormat": "",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "color": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                     },
+                     "unit": "bytes"
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 4,
+                   "title": "USB drive over time",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 9,
+                    "y": 1,
+                    "w": 7,
+                    "h": 7
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max(node_filesystem_size_bytes{mountpoint=\"/mnt/usb\"} - node_filesystem_avail_bytes{mountpoint=\"/mnt/usb\"})",
+                     "legendFormat": "used"
+                    },
+                    {
+                     "refId": "B",
+                     "expr": "max(node_filesystem_size_bytes{mountpoint=\"/mnt/usb\"})",
+                     "legendFormat": "total"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "min": 0,
+                     "unit": "bytes"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  },
+                  {
+                   "id": 5,
+                   "title": "Folders on the USB drive (every 15 min)",
+                   "type": "bargauge",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 16,
+                    "y": 1,
+                    "w": 8,
+                    "h": 7
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sort_desc(max by (path) (disk_usage_bytes{path=~\"/mnt/usb/.+\"}))",
+                     "legendFormat": "{{path}}",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "min": 0,
+                     "color": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                     },
+                     "unit": "bytes"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "orientation": "horizontal",
+                    "displayMode": "basic"
+                   }
+                  },
+                  {
+                   "id": 6,
+                   "type": "row",
+                   "title": "Closet data",
+                   "collapsed": false,
+                   "gridPos": {
+                    "x": 0,
+                    "y": 8,
+                    "w": 24,
+                    "h": 1
+                   },
+                   "panels": []
+                  },
+                  {
+                   "id": 7,
+                   "title": "Accounts",
+                   "type": "stat",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 9,
+                    "w": 4,
+                    "h": 4
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max(mari_users)",
+                     "legendFormat": "",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "color": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                     },
+                     "unit": "short"
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 8,
+                   "title": "Clothing items",
+                   "type": "stat",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 4,
+                    "y": 9,
+                    "w": 4,
+                    "h": 4
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max(mari_items)",
+                     "legendFormat": "",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "color": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                     },
+                     "unit": "short"
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 9,
+                   "title": "Photos stored",
+                   "type": "stat",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 8,
+                    "y": 9,
+                    "w": 4,
+                    "h": 4
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max(mari_photo_bytes)",
+                     "legendFormat": "",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "color": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                     },
+                     "unit": "bytes"
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 10,
+                   "title": "Database size",
+                   "type": "stat",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 12,
+                    "y": 9,
+                    "w": 4,
+                    "h": 4
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max(mari_database_bytes)",
+                     "legendFormat": "",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "color": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                     },
+                     "unit": "bytes"
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 11,
+                   "title": "Items over time",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 16,
+                    "y": 9,
+                    "w": 8,
+                    "h": 8
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max(mari_items)",
+                     "legendFormat": "items"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "min": 0,
+                     "unit": "short"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  },
+                  {
+                   "id": 12,
+                   "title": "Photos and database over time",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 13,
+                    "w": 16,
+                    "h": 4
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max(mari_photo_bytes)",
+                     "legendFormat": "photos"
+                    },
+                    {
+                     "refId": "B",
+                     "expr": "max(mari_database_bytes)",
+                     "legendFormat": "database"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "min": 0,
+                     "unit": "bytes"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  },
+                  {
+                   "id": 13,
+                   "type": "row",
+                   "title": "Photo pipeline (upload \u2192 queue \u2192 worker \u2192 Garage)",
+                   "collapsed": false,
+                   "gridPos": {
+                    "x": 0,
+                    "y": 17,
+                    "w": 24,
+                    "h": 1
+                   },
+                   "panels": []
+                  },
+                  {
+                   "id": 14,
+                   "title": "Jobs in the queue",
+                   "type": "stat",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 18,
+                    "w": 4,
+                    "h": 4
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max(mari_queue_jobs)",
+                     "legendFormat": "",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "thresholds": {
+                      "mode": "absolute",
+                      "steps": [
+                       {
+                        "color": "green",
+                        "value": null
+                       },
+                       {
+                        "color": "orange",
+                        "value": 10
+                       }
+                      ]
+                     },
+                     "unit": "short"
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 15,
+                   "title": "Photos processing",
+                   "type": "stat",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 4,
+                    "y": 18,
+                    "w": 4,
+                    "h": 4
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max(mari_photos_processing)",
+                     "legendFormat": "",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "color": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                     },
+                     "unit": "short"
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 16,
+                   "title": "Photos failed",
+                   "type": "stat",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 8,
+                    "y": 18,
+                    "w": 4,
+                    "h": 4
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max(mari_photos_failed)",
+                     "legendFormat": "",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "thresholds": {
+                      "mode": "absolute",
+                      "steps": [
+                       {
+                        "color": "green",
+                        "value": null
+                       },
+                       {
+                        "color": "red",
+                        "value": 1
+                       }
+                      ]
+                     },
+                     "unit": "short"
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 17,
+                   "title": "Garage",
+                   "type": "stat",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 12,
+                    "y": 18,
+                    "w": 4,
+                    "h": 4
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "max(cluster_healthy) or vector(0)",
+                     "legendFormat": "",
+                     "instant": true
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "mappings": [
+                      {
+                       "type": "value",
+                       "options": {
+                        "0": {
+                         "text": "Down",
+                         "color": "red"
+                        },
+                        "1": {
+                         "text": "Healthy",
+                         "color": "green"
+                        }
+                       }
+                      }
+                     ],
+                     "thresholds": {
+                      "mode": "absolute",
+                      "steps": [
+                       {
+                        "color": "red",
+                        "value": null
+                       },
+                       {
+                        "color": "green",
+                        "value": 1
+                       }
+                      ]
+                     }
+                    },
+                    "overrides": []
+                   },
+                   "options": {}
+                  },
+                  {
+                   "id": 18,
+                   "title": "Uploads per minute",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 16,
+                    "y": 18,
+                    "w": 8,
+                    "h": 8
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sum(rate(http_requests_total{namespace=\"mari-clothes\", handler=\"/items\", method=\"POST\"}[5m])) * 60 or vector(0)",
+                     "legendFormat": "uploads"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "min": 0,
+                     "unit": "short"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  },
+                  {
+                   "id": 19,
+                   "title": "Garage requests per minute",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 22,
+                    "w": 16,
+                    "h": 4
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sum by (api_endpoint) (rate(api_s3_request_counter[5m])) * 60",
+                     "legendFormat": "{{api_endpoint}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "min": 0,
+                     "unit": "short"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  },
+                  {
+                   "id": 20,
+                   "type": "row",
+                   "title": "Storage pods",
+                   "collapsed": false,
+                   "gridPos": {
+                    "x": 0,
+                    "y": 26,
+                    "w": 24,
+                    "h": 1
+                   },
+                   "panels": []
+                  },
+                  {
+                   "id": 21,
+                   "title": "CPU",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 0,
+                    "y": 27,
+                    "w": 12,
+                    "h": 7
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"mari-clothes\", container!=\"\", pod=~\"postgres.*|redis.*|garage.*|worker.*\"}[5m]))",
+                     "legendFormat": "{{pod}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "min": 0,
+                     "unit": "cores"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  },
+                  {
+                   "id": 22,
+                   "title": "RAM",
+                   "type": "timeseries",
+                   "datasource": {
+                    "type": "prometheus",
+                    "uid": "victoriametrics"
+                   },
+                   "gridPos": {
+                    "x": 12,
+                    "y": 27,
+                    "w": 12,
+                    "h": 7
+                   },
+                   "targets": [
+                    {
+                     "refId": "A",
+                     "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"mari-clothes\", container!=\"\", pod=~\"postgres.*|redis.*|garage.*|worker.*\"})",
+                     "legendFormat": "{{pod}}"
+                    }
+                   ],
+                   "fieldConfig": {
+                    "defaults": {
+                     "min": 0,
+                     "unit": "bytes"
+                    },
+                    "overrides": []
+                   },
+                   "options": {
+                    "legend": {
+                     "displayMode": "list",
+                     "placement": "bottom"
+                    },
+                    "tooltip": {
+                     "mode": "multi"
+                    }
+                   }
+                  }
+                 ]
+                }
+
             node-exporter-full:
               url: https://raw.githubusercontent.com/rfmoz/grafana-dashboards/master/prometheus/node-exporter-full.json
         testFramework:

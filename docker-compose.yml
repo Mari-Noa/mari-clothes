@@ -11,16 +11,32 @@ services:
       test: [CMD, pg_isready, -U, clothes, -d, clothes]
       interval: 2s
 
+  redis:
+    image: redis:8-alpine
+
   api:
     build: services/api
-    environment:
+    environment: &api-env
       DATABASE_URL: postgresql+psycopg://clothes:local-only@postgres:5432/clothes
       JWT_SECRET: local-only-secret
       INVITE_CODES: local
+      REDIS_URL: redis://redis:6379/0
+      PHOTO_DIR: /srv/photos  # locally photos go to a shared folder; on the Pis they go to Garage
+    user: "0"  # so the shared photo folder is writable; the Pis run as an unprivileged user
+    volumes: [photos:/srv/photos]
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     ports: ["8000:8000"]
     depends_on:
       postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+
+  worker:
+    build: services/api
+    environment: *api-env
+    user: "0"
+    volumes: [photos:/srv/photos]
+    command: celery -A app.worker worker --concurrency 1 --loglevel info
+    depends_on: [api]
 
   web:
     build: apps/mobile
@@ -28,3 +44,6 @@ services:
       API_UPSTREAM: api:8000
     ports: ["8080:8080"]
     depends_on: [api]
+
+volumes:
+  photos:

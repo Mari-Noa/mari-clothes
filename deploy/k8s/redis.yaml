@@ -1,0 +1,45 @@
+# The task queue: the API puts photo jobs here and the worker takes them.
+# Saved to Pi 1's USB drive, so jobs waiting during a restart aren't lost.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  labels: {app: redis}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: redis}
+  template:
+    metadata:
+      labels: {app: redis}
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: ediraspberrypi1
+      containers:
+        - name: redis
+          image: redis:8-alpine
+          args: [--appendonly, "yes", --maxmemory, 48mb]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec: {command: [redis-cli, ping]}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 96Mi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: data
+          hostPath: {path: /mnt/usb/mari-clothes/redis, type: DirectoryOrCreate}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector: {app: redis}
+  ports:
+    - port: 6379
+      targetPort: 6379

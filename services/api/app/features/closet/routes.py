@@ -1,0 +1,110 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from pydantic import ValidationError
+from sqlalchemy.orm import Session
+
+from app import settings
+from app.features.closet import photos
+from app.features.closet.models import Item
+from app.features.closet.repository import ClosetRepository
+from app.features.closet.schemas import (
+    Color,
+    ItemIn,
+    ItemOut,
+    ItemPatch,
+    Options,
+    PhotoSize,
+    Season,
+    SectionIn,
+    SectionOut,
+    Tag,
+)  # fmt: skip
+from app.features.closet.service import ClosetService, to_out
+from app.features.closet.tasks import process_photo
+from app.features.users.routes import CurrentUser
+from app.infra.db import get_db
+from app.infra.storage import get_storage
+
+router = APIRouter()
+
+
+def get_service(db: Annotated[Session, Depends(get_db)]) -> ClosetService:
+    return ClosetService(ClosetRepository(db), get_storage(), process_photo.delay)
+
+
+Service = Annotated[ClosetService, Depends(get_service)]
+
+
+@router.get("/options")
+def options() -> Options:
+    return Options()
+
+
+@router.get("/sections")
+def sections(user: CurrentUser, service: Service) -> list[SectionOut]:
+    return service.sections(user.id)
+
+
+@router.post("/sections", status_code=201)
+def add_section(data: SectionIn, user: CurrentUser, service: Service) -> SectionOut:
+    return service.add_section(user.id, data.name)
+
+
+@router.delete("/sections/{section_id}", status_code=204)
+def delete_section(section_id: int, user: CurrentUser, service: Service) -> Response:
+    service.delete_section(user.id, section_id)
+    return Response(status_code=204)
+
+
+@router.get("/items")
+def items(
+    user: CurrentUser, service: Service, section_id: int | None = None, q: str | None = None,
+    color: Color | None = None, season: Season | None = None, tag: Tag | None = None,
+) -> list[ItemOut]:  # fmt: skip
+    return service.items(user.id, section_id, q, color, season, tag)
+
+
+@router.post("/items", status_code=201)
+async def add_item(
+    user: CurrentUser,
+    service: Service,
+    data: Annotated[str, Form(description="The item's fields as JSON, see ItemIn")],
+    photo: Annotated[UploadFile | None, File()] = None,
+) -> ItemOut:
+    try:
+        item = ItemIn.model_validate_json(data)
+    except ValidationError as e:
+        raise HTTPException(422, e.errors(include_url=False, include_context=False)) from e
+    content = await photo.read(settings.MAX_UPLOAD_BYTES + 1) if photo else None
+    if content is not None and len(content) > settings.MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "Photos can be up to 10 MB")
+    return service.add_item(user.id, item, content)
+
+
+@router.get("/items/{item_id}")
+def item(item_id: int, user: CurrentUser, service: Service) -> ItemOut:
+    return to_out(service.item(user.id, item_id))
+
+
+@router.patch("/items/{item_id}")
+def update_item(item_id: int, data: ItemPatch, user: CurrentUser, service: Service) -> ItemOut:
+    return service.update_item(user.id, item_id, data)
+
+
+@router.delete("/items/{item_id}", status_code=204)
+def delete_item(item_id: int, user: CurrentUser, service: Service) -> Response:
+    service.delete_item(user.id, item_id)
+    return Response(status_code=204)
+
+
+@router.get("/items/{item_id}/photo/{size}")
+def photo(
+    item_id: int, size: PhotoSize, expires: int, sig: str, db: Annotated[Session, Depends(get_db)]
+) -> Response:
+    """No login here: the signature in the link proves the owner's app asked for it."""
+    item = db.get(Item, item_id)
+    if not photos.check_signature(item_id, size, expires, sig) or not item or item.photo_status != "ready":
+        raise HTTPException(404, "Photo not found")
+    data = get_storage().load(photos.photo_key(item.user_id, item.id, size))
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})

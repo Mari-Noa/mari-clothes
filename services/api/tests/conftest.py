@@ -1,24 +1,28 @@
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.infra.db import Base, get_db
+from app import settings
+from app.infra import db
+from app.infra.storage import get_storage
 from app.main import create_app
 
 
 @pytest.fixture
-def client():
-    """A fresh, empty in-memory database for every test."""
+def client(monkeypatch, tmp_path):
+    """A fresh database, built by the real migrations, and an empty photo folder for every test."""
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine)
-    session_factory = sessionmaker(engine, expire_on_commit=False)
-
-    def test_db():
-        with session_factory() as session:
-            yield session
-
-    app = create_app()
-    app.dependency_overrides[get_db] = test_db
-    return TestClient(app)
+    config = Config("alembic.ini")
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
+    # The API and the (eager) photo job both open sessions through db.SessionLocal.
+    monkeypatch.setattr(db, "SessionLocal", sessionmaker(engine, expire_on_commit=False))
+    monkeypatch.setattr(settings, "PHOTO_DIR", str(tmp_path))
+    get_storage.cache_clear()
+    yield TestClient(create_app())
+    get_storage.cache_clear()

@@ -5,7 +5,7 @@ One Expo app (web first, iOS and Android later) and a Python FastAPI backend, ru
 
 ```
 apps/mobile/        Expo app (TypeScript). Web build is served by nginx, which also forwards /api to the backend
-services/api/       FastAPI backend (Python): accounts and profiles, /health, /metrics
+services/api/       FastAPI backend (Python): accounts, closet, photos, /health, /metrics; app/worker.py = photo jobs
 deploy/k8s/         Kubernetes files that Argo CD keeps in sync with the cluster
 deploy/argocd/      The Argo CD Application (applied once by hand)
 .github/workflows/  CI: tests on every PR, arm64 images + deploy on every merge to main
@@ -24,7 +24,8 @@ uv run alembic upgrade head      # creates or updates the local database (a dev.
 uv run uvicorn app.main:app --reload
 ```
 
-Open http://localhost:8000/docs to try every endpoint. Locally the invite code is `dev`.
+Open http://localhost:8000/docs to try every endpoint. Locally the invite code is `dev`. Without Redis and Garage,
+photos are processed right away and saved in `services/api/photos/`.
 
 App, in a second terminal:
 
@@ -129,6 +130,37 @@ To change the invite code later (several codes: separate them with commas):
 kubectl -n mari-clothes patch secret mari-clothes-secrets -p "{\"stringData\":{\"invite-codes\":\"NEWCODE\"}}"
 kubectl -n mari-clothes rollout restart deploy/api
 ```
+
+### Phase 2: the closet, on the USB drive
+
+Postgres, Redis (the task queue) and Garage (the photo store) live on Pi 1's USB drive under
+`/mnt/usb/mari-clothes/`. The worker pod does the slow photo work. Before pushing Phase 2, on Pi 1:
+
+1. Add the photo store's keys to the secret:
+
+   ```
+   kubectl -n mari-clothes patch secret mari-clothes-secrets --type merge -p "{\"stringData\":{
+     \"garage-rpc-secret\":\"$(openssl rand -hex 32)\",
+     \"s3-access-key\":\"GK$(openssl rand -hex 12)\",
+     \"s3-secret-key\":\"$(openssl rand -hex 32)\"}}"
+   ```
+
+2. Push. When `kubectl -n mari-clothes get pods` shows `garage-…` Running, do the one-time Garage setup:
+
+   ```
+   G="kubectl -n mari-clothes exec deploy/garage -- /garage"
+   S() { kubectl -n mari-clothes get secret mari-clothes-secrets -o jsonpath="{.data.$1}" | base64 -d; }
+   $G layout assign -z home -c 80G $($G status | awk '/NO ROLE/{print $1}')
+   $G layout apply --version 1
+   $G bucket create photos
+   $G key import --yes -n mari-clothes "$(S s3-access-key)" "$(S s3-secret-key)"
+   $G bucket allow --read --write photos --key mari-clothes
+   ```
+
+3. The old Postgres on the SD card is replaced by `postgres-usb`. Accounts made before Phase 2 are gone, so sign up
+   again. Remove its leftover disk with `kubectl -n mari-clothes delete pvc data-postgres-0`.
+
+The **Mari Clothes: Storage** dashboard in Grafana shows the USB drive, photo and database sizes, and the photo queue.
 
 ### After that
 

@@ -1,18 +1,21 @@
-# The app's database. Its password lives in the mari-clothes-secrets Secret, created by hand (see README).
+# The app's database, kept on Pi 1's USB drive (/mnt/usb), not the SD card.
+# Its password lives in the mari-clothes-secrets Secret, created by hand (see README).
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: postgres
-  labels: {app: postgres}
+  name: postgres-usb  # renamed from "postgres" when it moved off the SD card; Argo CD removes the old one
+  labels: {app: postgres-usb}
 spec:
   serviceName: postgres
   replicas: 1
   selector:
-    matchLabels: {app: postgres}
+    matchLabels: {app: postgres-usb}
   template:
     metadata:
-      labels: {app: postgres}
+      labels: {app: postgres-usb}
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: ediraspberrypi1  # the Pi with the USB drive
       containers:
         - name: postgres
           image: postgres:17-alpine
@@ -32,22 +35,16 @@ spec:
             limits: {memory: 384Mi}
           volumeMounts:
             - {name: data, mountPath: /var/lib/postgresql/data}
-  # shortcut: lives on the SD card via local-path; move to a USB SSD before friends upload lots of data.
-  volumeClaimTemplates:
-    - metadata:
-        name: data
-      spec:
-        accessModes: [ReadWriteOnce]
-        storageClassName: local-path
-        resources:
-          requests: {storage: 2Gi}
+      volumes:
+        - name: data
+          hostPath: {path: /mnt/usb/mari-clothes/postgres, type: DirectoryOrCreate}
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: postgres
 spec:
-  selector: {app: postgres}
+  selector: {app: postgres-usb}
   ports:
     - port: 5432
       targetPort: 5432

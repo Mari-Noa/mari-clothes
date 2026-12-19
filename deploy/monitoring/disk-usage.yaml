@@ -28,7 +28,8 @@ spec:
                     [ -d "/host$p" ] && size "$p"
                   done
                   # Each app volume (PVC) separately, e.g. Grafana's and VictoriaMetrics' storage.
-                  for d in /host/var/lib/rancher/k3s/storage/*; do
+                  # And on the USB drive (Pi 1): each top folder, and the closet's Postgres, photos and queue.
+                  for d in /host/var/lib/rancher/k3s/storage/* /host/mnt/usb/* /host/mnt/usb/mari-clothes/*; do
                     [ -d "$d" ] && size "${d#/host}"
                   done
                 } > /textfile/disk_usage.prom.tmp && mv /textfile/disk_usage.prom.tmp /textfile/disk_usage.prom

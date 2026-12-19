@@ -30,8 +30,12 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
 
   return (
     <View style={[styles.card, { backgroundColor: theme.colors.surface, borderRadius: theme.radius }]}>
-      <Text style={[styles.title, { color: theme.colors.text }]}>{mode === 'login' ? 'Log in' : 'Create your closet'}</Text>
-      {mode === 'signup' && <Field label="Your name" value={form.name} onChangeText={set('name')} autoComplete="name" />}
+      <Text style={[styles.title, { color: theme.colors.text }]}>
+        {mode === 'login' ? 'Log in' : 'Create your closet'}
+      </Text>
+      {mode === 'signup' && (
+        <Field label="Your name" value={form.name} onChangeText={set('name')} autoComplete="name" />
+      )}
       <Field
         label="Email"
         value={form.email}

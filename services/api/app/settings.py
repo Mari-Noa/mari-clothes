@@ -13,3 +13,15 @@ INVITE_CODES = {c.strip() for c in os.getenv("INVITE_CODES", "dev" if _local els
 
 ACCESS_TOKEN_MINUTES = 15
 REFRESH_TOKEN_DAYS = 30
+
+# Task queue. Without REDIS_URL (local dev, tests) jobs run right away inside the request.
+REDIS_URL = os.getenv("REDIS_URL", "")
+
+# Photos go to Garage (S3) on the Pis, and to a local folder in dev and tests.
+S3_ENDPOINT = os.getenv("S3_ENDPOINT", "")
+S3_ACCESS_KEY = os.getenv("S3_ACCESS_KEY", "")
+S3_SECRET_KEY = os.getenv("S3_SECRET_KEY", "")
+S3_BUCKET = os.getenv("S3_BUCKET", "photos")
+PHOTO_DIR = os.getenv("PHOTO_DIR", "./photos")
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # nginx allows 10 MB too

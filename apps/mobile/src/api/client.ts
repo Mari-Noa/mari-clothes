@@ -5,6 +5,25 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 
 export type User = { id: number; email: string; name: string; city: string | null; theme: string };
 export type Profile = Partial<Pick<User, 'name' | 'city' | 'theme'>>;
+export type Options = { colors: string[]; seasons: string[]; tags: string[] };
+export type Section = { id: number; name: string; custom: boolean; item_count: number };
+export type ItemFields = {
+  name: string;
+  section_id: number;
+  brand: string | null;
+  colors: string[];
+  seasons: string[];
+  tags: string[];
+};
+export type Item = ItemFields & {
+  id: number;
+  photo_status: 'none' | 'processing' | 'ready' | 'failed';
+  thumb_url: string | null;
+  photo_url: string | null;
+};
+export type ItemFilters = { section_id?: number; q?: string; color?: string; season?: string; tag?: string };
+/** A photo ready to upload: a File/Blob on the web, a local file on phones. */
+export type Photo = { uri: string; blob?: Blob };
 
 export class ApiError extends Error {
   constructor(
@@ -19,13 +38,16 @@ async function request<T>(path: string, method = 'GET', body?: unknown, token?: 
   const response = await fetch(`${API_URL}${path}`, {
     method,
     headers: {
-      ...(body !== undefined && { 'Content-Type': 'application/json' }),
+      ...(body !== undefined && !(body instanceof FormData) && { 'Content-Type': 'application/json' }),
       ...(token && { Authorization: `Bearer ${token}` }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || body instanceof FormData ? (body as FormData | undefined) : JSON.stringify(body),
   });
   if (!response.ok) {
-    const detail = await response.json().then((j) => j.detail, () => null);
+    const detail = await response.json().then(
+      (j) => j.detail,
+      () => null,
+    );
     // FastAPI sends a list of problems when a field is invalid; show the first one.
     const message = Array.isArray(detail) ? detail[0]?.msg : detail;
     throw new ApiError(response.status, message ?? `The server answered ${response.status}`);
@@ -70,3 +92,32 @@ export async function logout() {
 
 export const getMe = () => authed<User>('/me');
 export const updateMe = (profile: Profile) => authed<User>('/me', 'PATCH', profile);
+
+/** Photo links from the API are paths like /items/3/photo/thumb?…; this turns them into full addresses. */
+export const photoSrc = (path: string) => `${API_URL}${path}`;
+
+export const getOptions = () => request<Options>('/options');
+export const getSections = () => authed<Section[]>('/sections');
+export const addSection = (name: string) => authed<Section>('/sections', 'POST', { name });
+export const deleteSection = (id: number) => authed<void>(`/sections/${id}`, 'DELETE');
+
+export function getItems(filters: ItemFilters = {}) {
+  const query = Object.entries(filters)
+    .filter(([, v]) => v !== undefined && v !== '')
+    .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+    .join('&');
+  return authed<Item[]>(`/items${query ? `?${query}` : ''}`);
+}
+
+export const getItem = (id: number) => authed<Item>(`/items/${id}`);
+export const updateItem = (id: number, fields: Partial<ItemFields>) => authed<Item>(`/items/${id}`, 'PATCH', fields);
+export const deleteItem = (id: number) => authed<void>(`/items/${id}`, 'DELETE');
+
+export function addItem(fields: ItemFields, photo: Photo | null) {
+  const form = new FormData();
+  form.append('data', JSON.stringify(fields));
+  if (photo?.blob) form.append('photo', photo.blob, 'photo.jpg');
+  // React Native's FormData sends a local file when given { uri, name, type }.
+  else if (photo) form.append('photo', { uri: photo.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+  return authed<Item>('/items', 'POST', form);
+}

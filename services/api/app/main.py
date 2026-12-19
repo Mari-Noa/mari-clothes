@@ -5,8 +5,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 
+from app.features.closet.routes import router as closet_router
 from app.features.users.routes import router as users_router
 from app.features.users.service import AuthError
+from app.infra import metrics  # noqa: F401  (registers the closet numbers on /metrics)
 
 
 def create_app() -> FastAPI:
@@ -25,6 +27,7 @@ def create_app() -> FastAPI:
         return JSONResponse({"detail": exc.detail}, status_code=exc.status)
 
     app.include_router(users_router)
+    app.include_router(closet_router)
 
     Instrumentator().instrument(app).expose(app, include_in_schema=False)  # serves /metrics
     return app
