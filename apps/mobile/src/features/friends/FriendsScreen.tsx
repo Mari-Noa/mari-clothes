@@ -18,7 +18,22 @@ import { ItemPhoto } from '../closet/ItemPhoto';
 /** Your friends, their requests, and a peek into a friend's closet. */
 export function FriendsScreen() {
   const [open, setOpen] = useState<Person | null>(null);
-  return open ? <ClosetOf person={open} onBack={() => setOpen(null)} /> : <FriendList onOpen={setOpen} />;
+  const toast = useToast();
+  if (!open) return <FriendList onOpen={setOpen} />;
+  return (
+    <ClosetOf
+      name={open.name}
+      load={() => getFriendCloset(open.user_id)}
+      backLabel="← Friends"
+      onBack={() => setOpen(null)}
+      onRemove={() =>
+        removeFriend(open.id).then(
+          () => (toast(`Removed ${open.name}`), setOpen(null)),
+          (e: Error) => toast(e.message),
+        )
+      }
+    />
+  );
 }
 
 function FriendList({ onOpen }: { onOpen: (p: Person) => void }) {
@@ -124,41 +139,42 @@ function Avatar({ name }: { name: string }) {
 
 const SHAPES = [3 / 4, 1, 4 / 5, 2 / 3, 5 / 6, 1];
 
-/** A friend's closet: look only, no editing. */
-function ClosetOf({ person, onBack }: { person: Person; onBack: () => void }) {
+type ClosetProps = {
+  name: string;
+  load: () => Promise<FriendCloset>;
+  backLabel: string;
+  onBack: () => void;
+  onRemove?: () => void; // friends get a "Remove friend" button; admins looking around don't
+};
+
+/** Someone else's closet: look only, no editing. Used for friends and on the admin panel. */
+export function ClosetOf({ name, load, backLabel, onBack, onRemove }: ClosetProps) {
   const { theme } = useTheme();
   const { width } = useWindowDimensions();
   const [closet, setCloset] = useState<FriendCloset | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [section, setSection] = useState<number | null>(null);
   const [removing, setRemoving] = useState(false);
-  const toast = useToast();
   const c = theme.colors;
 
   useEffect(() => {
-    getFriendCloset(person.user_id).then(setCloset, (e: Error) => setError(e.message));
-  }, [person.user_id]);
+    load().then(setCloset, (e: Error) => setError(e.message));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- load once per person
 
   const items = (closet?.items ?? []).filter((i) => section === null || i.section_id === section);
   const cols = width > 900 ? 4 : width > 600 ? 3 : 2;
   const columns = Array.from({ length: cols }, (_, col) => items.filter((_, i) => i % cols === col));
 
-  const unfriend = () => {
-    if (!removing) return setRemoving(true);
-    removeFriend(person.id).then(
-      () => (toast(`Removed ${person.name}`), onBack()),
-      (e: Error) => toast(e.message),
-    );
-  };
+  const unfriend = () => (removing ? onRemove?.() : setRemoving(true));
 
   return (
     <ScrollView contentContainerStyle={styles.screen} showsVerticalScrollIndicator={false}>
       <View style={styles.back}>
-        <Button quiet title="← Friends" onPress={onBack} />
+        <Button quiet title={backLabel} onPress={onBack} />
       </View>
       <FadeIn style={styles.header}>
         <Display size={width > 500 ? 40 : 32} style={styles.grow}>
-          {person.name}'s closet
+          {name}'s closet
         </Display>
         {closet && <Tag>{closet.items.length === 1 ? '1 item' : `${closet.items.length} items`}</Tag>}
       </FadeIn>
@@ -173,7 +189,7 @@ function ClosetOf({ person, onBack }: { person: Person; onBack: () => void }) {
           ))}
         </ChipRow>
       )}
-      {closet?.items.length === 0 && <Text style={{ color: c.muted }}>{person.name} hasn't added anything yet.</Text>}
+      {closet?.items.length === 0 && <Text style={{ color: c.muted }}>{name} hasn't added anything yet.</Text>}
 
       <View style={styles.wall}>
         {columns.map((list, col) => (
@@ -209,11 +225,11 @@ function ClosetOf({ person, onBack }: { person: Person; onBack: () => void }) {
         ))}
       </View>
 
-      {closet && (
+      {closet && onRemove && (
         <View style={styles.back}>
           <Button
             kind={removing ? 'danger' : 'quiet'}
-            title={removing ? `Tap again to remove ${person.name}` : 'Remove friend'}
+            title={removing ? `Tap again to remove ${name}` : 'Remove friend'}
             onPress={unfriend}
           />
         </View>

@@ -3,7 +3,14 @@ import { loadTokens, saveTokens, type Tokens } from './tokens';
 // Local dev talks to uvicorn directly; the production web build sets EXPO_PUBLIC_API_URL=/api.
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 
-export type User = { id: number; email: string; name: string; city: string | null; theme: string };
+export type User = {
+  id: number;
+  email: string;
+  name: string;
+  city: string | null;
+  theme: string;
+  is_admin?: boolean;
+};
 export type Profile = Partial<Pick<User, 'name' | 'city' | 'theme'>>;
 export type Options = { colors: string[]; seasons: string[]; tags: string[] };
 export type Section = { id: number; name: string; custom: boolean; item_count: number };
@@ -205,3 +212,42 @@ export async function turnOffPush() {
 }
 
 export const testPush = () => authed<{ sent: number }>('/push/test', 'POST');
+
+// Admin panel: only answers for the emails listed in ADMIN_EMAILS on the server.
+export type AdminCheck = { name: string; ok: boolean; detail: string };
+export type AdminDisk = { pi: string; mount: string; size_bytes: number; free_bytes: number };
+export type AdminPi = {
+  name: string;
+  ready: boolean;
+  cpu: number | null;
+  memory: number | null;
+  temperature: number | null;
+  uptime_seconds: number | null;
+};
+export type AdminOverview = {
+  version: string;
+  counts: Record<string, number | null>;
+  checks: AdminCheck[];
+  disks: AdminDisk[];
+  pis: AdminPi[];
+};
+export type AdminUser = {
+  id: number;
+  name: string;
+  email: string;
+  city: string | null;
+  created_at: string;
+  items: number;
+  outfits: number;
+  friends: number;
+  wears_this_week: number;
+  photo_bytes: number;
+  push_devices: number;
+};
+export type ProblemItem = { id: number; name: string; owner: string; photo_status: string; cutout_status: string };
+
+export const getAdminOverview = () => authed<AdminOverview>('/admin/overview');
+export const getAdminUsers = () => authed<AdminUser[]>('/admin/users');
+export const getAdminCloset = (userId: number) => authed<FriendCloset>(`/admin/users/${userId}/closet`);
+export const getProblems = () => authed<ProblemItem[]>('/admin/problems');
+export const retryCutout = (itemId: number) => authed<Item>(`/admin/items/${itemId}/cutout`, 'POST');

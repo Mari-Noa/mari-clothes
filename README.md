@@ -183,6 +183,14 @@ The **Mari Clothes: Storage** dashboard in Grafana shows the USB drive, photo an
    that doesn't run Postgres. How to restore is at the top of `deploy/k8s/backup.yaml`.
    Try one now: `kubectl -n mari-clothes create job --from=cronjob/db-backup backup-test`.
 
+### Admin panel
+
+Say which accounts are admins (comma-separated emails), then restart the api. An Admin tab appears for them.
+```sh
+kubectl -n mari-clothes patch secret mari-clothes-secrets --type merge -p '{"stringData":{"admin-emails":"you@example.com"}}'
+kubectl -n mari-clothes rollout restart deploy/api
+```
+
 ### After that
 
 Every merge to `main` deploys by itself in a few minutes. To roll back, revert the "deploy: …" commit on `main`.

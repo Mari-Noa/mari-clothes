@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 
+from app.features.admin.routes import router as admin_router
 from app.features.closet.routes import router as closet_router
 from app.features.friends.routes import router as friends_router
 from app.features.outfits.routes import router as outfits_router
@@ -34,6 +35,7 @@ def create_app() -> FastAPI:
     app.include_router(outfits_router)
     app.include_router(friends_router)
     app.include_router(push_router)
+    app.include_router(admin_router)
 
     Instrumentator().instrument(app).expose(app, include_in_schema=False)  # serves /metrics
     return app

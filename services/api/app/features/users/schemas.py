@@ -35,6 +35,7 @@ class UserOut(BaseModel):
     name: str
     city: str | None
     theme: ThemeName
+    is_admin: bool = False
 
 
 class ProfileIn(BaseModel):

@@ -55,6 +55,10 @@ spec:
               valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: s3-access-key}}
             - name: S3_SECRET_KEY
               valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: s3-secret-key}}
+            # Admin panel: who is an admin (comma-separated emails), and where disk/Pi numbers come from.
+            - name: ADMIN_EMAILS
+              valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: admin-emails, optional: true}}
+            - {name: METRICS_URL, value: "http://victoria-metrics.monitoring:8428"}
             # Notifications. optional: the app runs without them until you create the push secret.
             - name: VAPID_PRIVATE_KEY
               valueFrom: {secretKeyRef: {name: mari-clothes-push, key: vapid-private-key, optional: true}}

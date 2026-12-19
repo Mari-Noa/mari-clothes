@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 
 import { getMe, logout, type User } from './src/api/client';
+import { AdminScreen } from './src/features/admin/AdminScreen';
 import { AuthScreen } from './src/features/auth/AuthScreen';
 import { ClosetScreen } from './src/features/closet/ClosetScreen';
 import { FriendsScreen } from './src/features/friends/FriendsScreen';
@@ -12,8 +13,14 @@ import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 import { themes, type ThemeName } from './src/theme/themes';
 import { Text, ToastProvider } from './src/ui';
 
-type Tab = 'closet' | 'outfits' | 'friends' | 'profile';
-const TABS: Record<Tab, string> = { closet: 'Closet', outfits: 'Outfits', friends: 'Friends', profile: 'Me' };
+type Tab = 'closet' | 'outfits' | 'friends' | 'profile' | 'admin';
+const TABS: Record<Tab, string> = {
+  closet: 'Closet',
+  outfits: 'Outfits',
+  friends: 'Friends',
+  profile: 'Me',
+  admin: 'Admin',
+};
 
 function Root() {
   const { theme, setThemeName } = useTheme();
@@ -46,25 +53,28 @@ function Root() {
             {tab === 'closet' && <ClosetScreen userName={user.name} />}
             {tab === 'outfits' && <OutfitsScreen />}
             {tab === 'friends' && <FriendsScreen />}
+            {tab === 'admin' && user.is_admin && <AdminScreen />}
             {tab === 'profile' && (
               <ProfileScreen user={user} onChange={setUser} onLogout={() => logout().then(() => setUser(null))} />
             )}
           </View>
           <View style={[styles.tabs, { backgroundColor: c.surface }]} accessibilityRole="tablist">
-            {(Object.keys(TABS) as Tab[]).map((name) => {
-              const active = tab === name;
-              return (
-                <Pressable
-                  key={name}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => setTab(name)}
-                  style={[styles.tab, active && { backgroundColor: c.soft }]}
-                >
-                  <Text style={[styles.tabText, { color: active ? c.text : c.muted }]}>{TABS[name]}</Text>
-                </Pressable>
-              );
-            })}
+            {(Object.keys(TABS) as Tab[])
+              .filter((name) => name !== 'admin' || user.is_admin)
+              .map((name) => {
+                const active = tab === name;
+                return (
+                  <Pressable
+                    key={name}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setTab(name)}
+                    style={[styles.tab, active && { backgroundColor: c.soft }]}
+                  >
+                    <Text style={[styles.tabText, { color: active ? c.text : c.muted }]}>{TABS[name]}</Text>
+                  </Pressable>
+                );
+              })}
           </View>
         </View>
       )}

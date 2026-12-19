@@ -26,6 +26,11 @@ PHOTO_DIR = os.getenv("PHOTO_DIR", "./photos")
 
 # The background-removal model file; the Docker image downloads it. Missing file = photos keep their background.
 CUTOUT_MODEL = os.getenv("CUTOUT_MODEL", "./models/silueta.onnx")
+# Accounts that see the admin panel. Comma-separated emails, from the mari-clothes-secrets Secret on the Pis.
+ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
+# VictoriaMetrics, for disk space and Pi health on the admin panel. Empty = that part is left out.
+METRICS_URL = os.getenv("METRICS_URL", "")
+
 # Web push (morning outfit). Make the pair with: python -m app.features.push.keys. Empty = notifications off.
 VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
 VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
