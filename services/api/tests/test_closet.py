@@ -148,7 +148,7 @@ def test_photos_get_a_see_through_cutout(client, monkeypatch, tmp_path):
     item = client.get(f"/items/{item['id']}", headers=headers).json()
     assert item["cutout_status"] == "ready"
     answer = client.get(item["cutout_url"])
-    assert answer.headers["content-type"] == "image/png" and answer.content == PNG
+    assert answer.headers["content-type"] == "image/webp" and answer.content == PNG
 
     item = client.delete(f"/items/{item['id']}/cutout", headers=headers).json()  # it came out wrong
     assert (item["cutout_status"], item["cutout_url"]) == ("none", None)
@@ -188,9 +188,9 @@ def test_real_model_cuts_out_a_shirt():
                                  (170, 260), (100, 220)], fill=(200, 40, 50))  # fmt: skip
     out = BytesIO()
     img.save(out, "JPEG")
-    png = Image.open(BytesIO(cutout.cut_out(out.getvalue())))
-    assert png.mode == "RGBA" and png.size[0] < 600  # trimmed to the shirt
-    assert png.getpixel((png.size[0] // 2, png.size[1] // 2))[3] > 200  # the shirt stays solid
+    cut = Image.open(BytesIO(cutout.cut_out(out.getvalue())))
+    assert cut.format == "WEBP" and cut.mode == "RGBA" and cut.size[0] < 600  # trimmed to the shirt
+    assert cut.getpixel((cut.size[0] // 2, cut.size[1] // 2))[3] > 200  # the shirt stays solid
 
 
 def test_wear_tracking(client):
@@ -256,3 +256,30 @@ def test_cpu_busy_reads_the_whole_machine():
     from app.features.closet import tasks
 
     assert tasks.cpu_busy(0.05) in (True, False)
+
+
+def test_old_png_cutouts_still_show_and_get_shrunk(client, monkeypatch, tmp_path):
+    from app.features.closet import cutout, photos, shrink
+    from app.infra.storage import get_storage
+
+    (tmp_path / "model.onnx").touch()
+    monkeypatch.setattr(settings, "CUTOUT_MODEL", str(tmp_path / "model.onnx"))
+    monkeypatch.setattr(cutout, "cut_out", lambda jpeg: PNG)
+    headers = auth(signup(client).json())
+    item = client.get(f"/items/{add_item(client, headers, photo()).json()['id']}", headers=headers).json()
+    # Pretend it was made last week, as a PNG.
+    storage, user_id = get_storage(), client.get("/me", headers=headers).json()["id"]
+    storage.delete(photos.photo_key(user_id, item["id"], "cutout"))
+    old = BytesIO()
+    img = Image.new("RGBA", (300, 300), (0, 0, 0, 0))
+    ImageDraw.Draw(img).rectangle((50, 50, 250, 250), fill=(200, 40, 50, 255))
+    img.save(old, "PNG")
+    storage.save(photos.old_cutout_key(user_id, item["id"]), old.getvalue())
+    assert client.get(item["cutout_url"]).headers["content-type"] == "image/png"  # still shows before shrink
+
+    assert shrink.shrink()[0] == 1
+    answer = client.get(item["cutout_url"])
+    assert (
+        answer.headers["content-type"] == "image/webp" and Image.open(BytesIO(answer.content)).mode == "RGBA"
+    )
+    assert shrink.shrink() == (0, 0)  # safe to run again

@@ -38,7 +38,12 @@ def make_versions(data: bytes) -> dict[str, bytes]:
 
 
 def photo_key(user_id: int, item_id: int, size: str) -> str:
-    return f"{user_id}/{item_id}-{size}.{'png' if size == 'cutout' else 'jpg'}"
+    return f"{user_id}/{item_id}-{size}.{'webp' if size == 'cutout' else 'jpg'}"
+
+
+def old_cutout_key(user_id: int, item_id: int) -> str:
+    """Cut-outs made before they were saved as WebP. python -m app.features.closet.shrink converts them."""
+    return f"{user_id}/{item_id}-cutout.png"
 
 
 def upload_key(user_id: int, item_id: int) -> str:

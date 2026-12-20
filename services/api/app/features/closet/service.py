@@ -101,6 +101,7 @@ class ClosetService:
         """Go back to the original photo when the cut-out came out wrong."""
         item = self.item(user_id, item_id)
         self.storage.delete(photos.photo_key(user_id, item.id, "cutout"))
+        self.storage.delete(photos.old_cutout_key(user_id, item.id))
         item.cutout_status = "none"
         self.repo.commit()
         return self.item_out(user_id, item_id)
@@ -152,6 +153,7 @@ class ClosetService:
         item = self.item(user_id, item_id)
         for size in [*photos.SIZES, "cutout"]:
             self.storage.delete(photos.photo_key(user_id, item.id, size))
+        self.storage.delete(photos.old_cutout_key(user_id, item.id))
         self.repo.delete(item)
         self.repo.commit()
 

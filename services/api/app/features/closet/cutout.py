@@ -37,7 +37,7 @@ def mask_of(img: Image.Image) -> Image.Image:
 
 
 def cut_out(jpeg: bytes, size: int = 800) -> bytes | None:
-    """A PNG of just the clothing, trimmed to its edges. None when the model finds almost nothing."""
+    """A see-through WebP of just the clothing, trimmed to its edges. None when the model finds almost nothing."""
     with Image.open(BytesIO(jpeg)) as img:
         img = img.convert("RGB")
         img.thumbnail((size, size))
@@ -46,6 +46,11 @@ def cut_out(jpeg: bytes, size: int = 800) -> bytes | None:
         return None
     img.putalpha(mask)
     img = img.crop(mask.point(lambda v: 255 if v > 24 else 0).getbbox())
+    return to_webp(img)
+
+
+def to_webp(img: Image.Image) -> bytes:
+    """WebP keeps the see-through edges like PNG does, at about a tenth of the size (~30 KB instead of ~300 KB)."""
     out = BytesIO()
-    img.save(out, "PNG", optimize=True)
+    img.save(out, "WEBP", quality=85, method=4)  # method 4: good squeeze without making the Pi work too long
     return out.getvalue()

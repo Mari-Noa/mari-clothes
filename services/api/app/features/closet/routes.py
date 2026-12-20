@@ -130,6 +130,12 @@ def photo(
         raise HTTPException(404, "Photo not found")
     if size == "cutout" and item.cutout_status != "ready":
         raise HTTPException(404, "Photo not found")
-    data = get_storage().load(photos.photo_key(item.user_id, item.id, size))
-    media = "image/png" if size == "cutout" else "image/jpeg"
+    storage, media = get_storage(), "image/webp" if size == "cutout" else "image/jpeg"
+    try:
+        data = storage.load(photos.photo_key(item.user_id, item.id, size))
+    except Exception:
+        if size != "cutout":
+            raise
+        # shortcut: an old PNG cut-out not converted yet; remove this fallback once shrink has run on the Pis.
+        data, media = storage.load(photos.old_cutout_key(item.user_id, item.id)), "image/png"
     return Response(data, media_type=media, headers={"Cache-Control": "private, max-age=3600"})

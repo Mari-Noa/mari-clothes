@@ -73,18 +73,18 @@ def make_cutout(self, item_id: int) -> None:
     """
     if self.request.retries < MAX_WAITS and cpu_busy():
         raise self.retry(countdown=WAIT_SECONDS)
-    # shortcut: cut-out PNGs (~40 KB each) are not counted in photo_bytes; add them if the storage panel drifts.
+    # shortcut: cut-outs (~30 KB each) are not counted in photo_bytes; add them if the storage panel drifts.
     storage = get_storage()
     with db.SessionLocal() as session:
         item = session.get(Item, item_id)
         if not item or item.cutout_status != "processing":
             return
         try:
-            png = cutout.cut_out(storage.load(photos.photo_key(item.user_id, item.id, "full")))
-            if png:
-                storage.save(photos.photo_key(item.user_id, item.id, "cutout"), png)
-            auto_tag(item, png or storage.load(photos.photo_key(item.user_id, item.id, "full")))
-            item.cutout_status = "ready" if png else "failed"
+            picture = cutout.cut_out(storage.load(photos.photo_key(item.user_id, item.id, "full")))
+            if picture:
+                storage.save(photos.photo_key(item.user_id, item.id, "cutout"), picture)
+            auto_tag(item, picture or storage.load(photos.photo_key(item.user_id, item.id, "full")))
+            item.cutout_status = "ready" if picture else "failed"
         except Exception:
             log.exception("cut-out for item %s failed", item_id)
             item.cutout_status = "failed"
