@@ -3,7 +3,21 @@ import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } 
 
 import { addItem, getItems, type Item, type ItemFilters, type Options, type Section } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Button, Chip, ChipRow, Display, FadeIn, Field, Kicker, PressCard, swatches, Tag, Text, label } from '../../ui';
+import {
+  Button,
+  Chip,
+  ChipRow,
+  Display,
+  FadeIn,
+  Field,
+  Kicker,
+  PressCard,
+  swatches,
+  Tag,
+  Text,
+  label,
+  useToast,
+} from '../../ui';
 import { ItemPhoto } from './ItemPhoto';
 import { pickPhotos } from './pickPhoto';
 import { stepOf, UploadPanel, type Upload } from './UploadPanel';
@@ -55,6 +69,7 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
     const timer = setTimeout(() => getItems({ drafts: true }).then(setDrafts, () => {}), 2000);
     return () => clearTimeout(timer);
   }, [uploads, drafts]);
+  const toast = useToast();
   const busy = uploads.some((u) => u.state === 'waiting' || u.state === 'uploading');
   const addMany = async () => {
     const photos = await pickPhotos();
@@ -71,8 +86,9 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
       try {
         const fields = { name: '', section_id: section, brand: null, colors: [], seasons: [], tags: [] };
         update(i, { state: 'sent', item: await addItem(fields, photo, true, true) }); // a draft until filled in
-      } catch {
+      } catch (e) {
         update(i, { state: 'failed' }); // one bad photo doesn't stop the rest
+        toast((e as Error).message); // e.g. the closet is full
       }
       getItems({ drafts: true }).then(setDrafts, () => {});
     }

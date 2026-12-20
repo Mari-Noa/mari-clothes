@@ -372,3 +372,14 @@ def test_many_photos_wait_as_drafts_until_every_detail_is_filled_in(client):
     assert [i["name"] for i in client.get("/items", headers=headers).json()] == [
         "Navy bottoms"
     ]  # colour + kind
+
+
+def test_each_person_has_a_photo_limit(client, monkeypatch):
+    monkeypatch.setattr(settings, "MAX_PHOTOS_PER_USER", 1)
+    headers = auth(signup(client).json())
+    first = add_item(client, headers, photo()).json()
+    full = add_item(client, headers, photo())
+    assert full.status_code == 409 and "full" in full.json()["detail"]
+    assert add_item(client, headers).status_code == 201  # items without a photo still fit
+    client.delete(f"/items/{first['id']}", headers=headers)
+    assert add_item(client, headers, photo()).status_code == 201  # deleting makes room

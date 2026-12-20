@@ -55,6 +55,10 @@ class ClosetRepository:
         item = self.db.get(Item, item_id)
         return item if item and item.user_id == user_id else None
 
+    def photo_count(self, user_id: int) -> int:
+        query = select(func.count()).where(Item.user_id == user_id, Item.photo_status != "none")
+        return self.db.scalar(query) or 0
+
     def wear_stats(self, user_id: int) -> dict[int, tuple[int, date]]:
         """item id → (times worn, last day worn), for every item this user has worn."""
         rows = self.db.execute(

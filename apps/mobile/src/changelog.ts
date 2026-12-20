@@ -6,6 +6,11 @@ export type Release = { version: string; date?: string; changes: string[] };
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.25',
+    date: '2026-12-20',
+    changes: ['Each person can keep up to 500 photos, so the Pis never run out of space'],
+  },
+  {
     version: '1.24',
     date: '2026-12-20',
     changes: [

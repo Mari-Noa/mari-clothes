@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from datetime import date
 
+from app import settings
 from app.features.closet import photos
 from app.features.closet.models import Item, Section, Wear
 from app.features.closet.repository import ClosetRepository
@@ -161,6 +162,9 @@ class ClosetService:
         self._check_section(user_id, data.section_id)
         if photo is not None and not photos.is_image(photo):
             raise AuthError(422, "That file is not a photo we can read")
+        limit = settings.MAX_PHOTOS_PER_USER
+        if photo is not None and self.repo.photo_count(user_id) >= limit:
+            raise AuthError(409, f"Your closet is full: up to {limit} photos each. Delete some to add more")
         item = Item(
             user_id=user_id,
             **data.model_dump(exclude={"remove_background"}),

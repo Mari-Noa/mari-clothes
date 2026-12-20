@@ -37,3 +37,5 @@ VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
 VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:noreply@mari-clothes.app")  # push services want a contact
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # nginx allows 10 MB too
+# How many photos one person can keep, so nobody fills the Pis' disk. Change it with the MAX_PHOTOS_PER_USER env var.
+MAX_PHOTOS_PER_USER = int(os.getenv("MAX_PHOTOS_PER_USER", "500"))
