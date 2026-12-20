@@ -1,0 +1,49 @@
+/**
+ * What's new, newest first. The home page shows the top entry.
+ * Add one with every feature you ship, and the app's version follows it.
+ */
+export type Release = { version: string; date?: string; changes: string[] };
+
+export const CHANGELOG: Release[] = [
+  {
+    version: '1.12',
+    date: '2026-12-20',
+    changes: ['Fix a cut-out by hand: erase the background or bring parts back with a brush', 'This “What’s new” card'],
+  },
+  {
+    version: '1.11',
+    date: '2026-12-20',
+    changes: [
+      'Pack for a trip: an outfit for each day’s forecast and one list to pack',
+      'Build your own outfit: drag your cut-outs onto the board',
+      'A progress card while many photos upload',
+    ],
+  },
+  {
+    version: '1.10',
+    date: '2026-12-20',
+    changes: ['Cut-outs take 10 times less space', 'The Pis use less memory and CPU'],
+  },
+  { version: '1.9', date: '2026-12-20', changes: ['Add many photos at once; cut-outs wait until the Pi is free'] },
+  {
+    version: '1.8',
+    date: '2026-12-20',
+    changes: ['Colours are picked from the photo when you leave them empty', 'Outfits look like a flat-lay collage'],
+  },
+  {
+    version: '1.7',
+    changes: ['Choose to remove the background when adding or editing', 'Today’s weather on the home page'],
+  },
+  { version: '1.6', changes: ['Admin panel: everyone’s closets, disk space and health'] },
+  {
+    version: '1.5',
+    changes: ['Install the app on your Home Screen', 'Morning outfit notification', 'Nightly backups'],
+  },
+  { version: '1.4', changes: ['Outfit of the day for your city’s weather'] },
+  { version: '1.3', changes: ['Background removal', '“I wore this today”', 'Friends and their closets'] },
+  { version: '1.2', changes: ['Outfit ideas: for any day, an occasion, or built around one piece'] },
+  { version: '1.1', changes: ['Soft new look with four themes'] },
+  { version: '1.0', changes: ['Your closet: photos, sections, colours, seasons and search'] },
+];
+
+export const VERSION = CHANGELOG[0].version;

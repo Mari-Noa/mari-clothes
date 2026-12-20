@@ -20,6 +20,7 @@ import { ItemForm } from './ItemForm';
 import { ItemPhoto } from './ItemPhoto';
 import { ItemScreen } from './ItemScreen';
 import { ItemsScreen } from './ItemsScreen';
+import { WhatsNew } from './WhatsNew';
 
 type Page =
   | { name: 'sections' }
@@ -170,6 +171,10 @@ export function ClosetScreen({ userName }: { userName: string }) {
             <Text style={{ color: c.onAccent, fontSize: 20 }}>→</Text>
           </View>
         </PressCard>
+      </FadeIn>
+
+      <FadeIn index={2}>
+        <WhatsNew />
       </FadeIn>
 
       {newIn.length > 0 && (
