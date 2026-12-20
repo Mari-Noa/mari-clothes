@@ -8,7 +8,27 @@ from app.features.closet.schemas import ItemIn, ItemOut, ItemPatch, SectionOut
 from app.features.users.service import AuthError
 from app.infra.storage import PhotoStorage
 
-NEW_ITEM = "New item"  # the name "Many photos" gives each photo until its details are filled in
+NEW_ITEM = "New item"  # the name older versions of "Many photos" gave each photo; treated as no name
+# What an unnamed item is called, by its section: "Navy top", "Brown jacket".
+NOUNS = {
+    "Tops": "top",
+    "Bottoms": "bottoms",
+    "Dresses": "dress",
+    "Shoes": "shoes",
+    "Coats and jackets": "jacket",
+    "Bags": "bag",
+    "Jewelry": "jewelry",
+    "Accessories": "accessory",
+}
+
+
+def display_name(item: Item) -> str:
+    """The owner's name for it, or its colour and kind when they didn't give one."""
+    if item.name and item.name.strip() and item.name != NEW_ITEM:
+        return item.name
+    section = item.section.name if item.section else "Item"
+    noun = NOUNS.get(section, section.lower())
+    return f"{item.colors[0]} {noun}".capitalize() if item.colors else noun.capitalize()
 
 
 def to_out(item: Item, wears: tuple[int, date | None] = (0, None)) -> ItemOut:
@@ -16,7 +36,8 @@ def to_out(item: Item, wears: tuple[int, date | None] = (0, None)) -> ItemOut:
     cutout = ready and item.cutout_status == "ready"
     return ItemOut(
         id=item.id,
-        name=item.name,
+        name=display_name(item),
+        named=bool(item.name and item.name.strip() and item.name != NEW_ITEM),
         section_id=item.section_id,
         brand=item.brand,
         colors=item.colors,
@@ -163,12 +184,11 @@ class ClosetService:
             item.draft and changes.get("draft") is False
         ):  # checked before anything changes, so a refusal saves nothing
             after = {k: v for k, v in changes.items() if v is not None}
-            name, colors = after.get("name", item.name), after.get("colors", item.colors)
+            colors = after.get("colors", item.colors)
             seasons, tags = after.get("seasons", item.seasons), after.get("tags", item.tags)
             missing = [
                 word
                 for word, empty in [
-                    ("a name", not name.strip() or name == NEW_ITEM),
                     ("a colour", not colors),
                     ("a season", not seasons),
                     ("what it's good for", not tags),

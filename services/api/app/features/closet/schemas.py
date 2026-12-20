@@ -31,7 +31,7 @@ class SectionOut(BaseModel):
 
 
 class ItemIn(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+    name: str = Field("", max_length=100)  # optional: an empty name shows as colour + kind, e.g. "Navy top"
     section_id: int
     brand: str | None = Field(None, max_length=60)
     colors: list[Color] = []
@@ -44,7 +44,7 @@ class ItemIn(BaseModel):
 class ItemPatch(BaseModel):
     """Only the fields sent are changed."""
 
-    name: str | None = Field(None, min_length=1, max_length=100)
+    name: str | None = Field(None, max_length=100)
     section_id: int | None = None
     brand: str | None = Field(None, max_length=60)
     colors: list[Color] | None = None
@@ -69,6 +69,7 @@ class CutoutEdit(BaseModel):
 class ItemOut(BaseModel):
     id: int
     name: str
+    named: bool = True  # False: the owner left it empty and name is made from colour + kind
     section_id: int
     brand: str | None
     colors: list[str]

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from app.features.closet.models import Item
+from app.features.closet.service import display_name
 from app.infra.weather import Weather
 
 # shortcut: slots come from the built-in section names; items in a user's own sections are left out
@@ -185,7 +186,7 @@ def reasons_for(outfit: list[Item], request: Request, liked: bool = False) -> li
         rain = f", {w.rain}% chance of rain" if w.rain >= 30 else ""
         reasons.append(f"For {round(w.high)}° and {w.sky} in {w.city}{rain}")
     if request.locked:
-        reasons.append(f"Built around your {request.locked.name}")
+        reasons.append(f"Built around your {display_name(request.locked).lower()}")
     # Three or more pieces in one colour, like the brown leather looks; a bright colour wins over a neutral.
     tonal = sorted((c for c in colors if sum(c in i.colors for i in outfit) >= 3), key=lambda c: c in NEUTRAL)
     if tonal:

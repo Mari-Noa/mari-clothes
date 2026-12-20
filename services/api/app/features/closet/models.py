@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
 from sqlalchemy import JSON, Date, DateTime, ForeignKey, String, UniqueConstraint, false, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.infra.db import Base
 
@@ -23,7 +23,8 @@ class Item(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     section_id: Mapped[int] = mapped_column(ForeignKey("sections.id"))
-    name: Mapped[str] = mapped_column(String(100))
+    name: Mapped[str] = mapped_column(String(100))  # may be empty: the app then shows e.g. "Navy top"
+    section: Mapped[Section] = relationship()
     brand: Mapped[str | None] = mapped_column(String(60))
     colors: Mapped[list[str]] = mapped_column(JSON, default=list)
     seasons: Mapped[list[str]] = mapped_column(JSON, default=list)

@@ -24,6 +24,7 @@ export type ItemFields = {
 };
 export type Item = ItemFields & {
   id: number;
+  named?: boolean; // false: no name was given, and name is made from its colour and kind ("Navy top")
   photo_status: 'none' | 'processing' | 'ready' | 'failed';
   thumb_url: string | null;
   photo_url: string | null;

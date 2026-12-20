@@ -346,12 +346,13 @@ def test_many_photos_wait_as_drafts_until_every_detail_is_filled_in(client):
     # Finishing with details missing says what's missing, and changes nothing.
     half = client.patch(f"/items/{draft['id']}", headers=headers, json={"section_id": 3, "draft": False})
     assert (
-        half.status_code == 422 and "a name" in half.json()["detail"] and "a season" in half.json()["detail"]
+        half.status_code == 422
+        and "a season" in half.json()["detail"]
+        and "name" not in half.json()["detail"]
     )
     assert client.get(f"/items/{draft['id']}", headers=headers).json()["section_id"] == 2
 
-    done = {
-        "name": "Wide jeans",
+    done = {  # no name: it's optional
         "section_id": 2,
         "seasons": ["autumn"],
         "tags": ["everyday"],
@@ -359,4 +360,6 @@ def test_many_photos_wait_as_drafts_until_every_detail_is_filled_in(client):
     }
     finished = client.patch(f"/items/{draft['id']}", headers=headers, json=done).json()
     assert finished["draft"] is False and finished["colors"] == ["navy"]  # the colour came from the photo
-    assert [i["name"] for i in client.get("/items", headers=headers).json()] == ["Wide jeans"]
+    assert [i["name"] for i in client.get("/items", headers=headers).json()] == [
+        "Navy bottoms"
+    ]  # colour + kind

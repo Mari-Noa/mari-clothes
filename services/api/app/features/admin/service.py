@@ -9,6 +9,7 @@ from app import settings
 from app.features.admin import cluster
 from app.features.admin.schemas import Check, Counts, Overview, ProblemItem, UserRow
 from app.features.closet.models import Item, Wear
+from app.features.closet.service import display_name
 from app.features.friends.models import Friendship
 from app.features.outfits.models import Outfit
 from app.features.push.models import PushSubscription
@@ -150,7 +151,11 @@ def problems(db: Session) -> list[ProblemItem]:
     )
     return [
         ProblemItem(
-            id=i.id, name=i.name, owner=owner, photo_status=i.photo_status, cutout_status=i.cutout_status
+            id=i.id,
+            name=display_name(i),
+            owner=owner,
+            photo_status=i.photo_status,
+            cutout_status=i.cutout_status,
         )
         for i, owner in rows
     ]

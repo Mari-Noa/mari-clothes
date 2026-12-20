@@ -34,7 +34,7 @@ type Props = {
 export function ItemForm({ item, sectionId, sections, options, onDone, onCancel, left = 0 }: Props) {
   const { theme } = useTheme();
   const [fields, setFields] = useState<ItemFields>({
-    name: item?.draft && item.name === 'New item' ? '' : (item?.name ?? ''),
+    name: item?.named === false ? '' : (item?.name ?? ''), // an automatic name stays automatic
     section_id: item?.draft ? 0 : (item?.section_id ?? sectionId ?? sections[0]?.id), // a draft's section is a guess
     brand: item?.brand ?? null,
     colors: item?.colors ?? [],
@@ -119,9 +119,8 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel,
       />
     );
 
-  // A draft needs everything (brand stays optional); a normal item just a name and a section.
+  // A draft needs everything (name and brand stay optional); a normal item just a section.
   const missing = [
-    !fields.name.trim() && 'a name',
     !fields.section_id && 'a section',
     ...(item?.draft
       ? [
@@ -224,12 +223,12 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel,
           </View>
         )}
 
-        {step(2, 'Name')}
+        {step(2, 'Name (optional)')}
         <Field
           label="Name"
           value={fields.name}
           onChangeText={(name) => setFields({ ...fields, name })}
-          placeholder="Blue jeans"
+          placeholder="Leave empty to call it e.g. “Navy top”"
         />
         <Field
           label="Brand (optional)"

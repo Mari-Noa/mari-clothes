@@ -42,7 +42,7 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
     return () => clearTimeout(timer);
   }, [items, filters]);
 
-  // Many photos at once: one item per photo, named "New item" for now. The server cuts them out one by one.
+  // Many photos at once: one item per photo, with no name (that's optional). The server cuts them out one by one.
   // The side panel follows each photo: uploading, then the server's photo and cut-out steps.
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [drafts, setDrafts] = useState<Item[]>([]); // the uploaded photos, as the server sees them now
@@ -66,7 +66,7 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
     for (const [i, photo] of photos.entries()) {
       update(i, { state: 'uploading' });
       try {
-        const fields = { name: 'New item', section_id: section, brand: null, colors: [], seasons: [], tags: [] };
+        const fields = { name: '', section_id: section, brand: null, colors: [], seasons: [], tags: [] };
         update(i, { state: 'sent', item: await addItem(fields, photo, true, true) }); // a draft until filled in
       } catch {
         update(i, { state: 'failed' }); // one bad photo doesn't stop the rest
