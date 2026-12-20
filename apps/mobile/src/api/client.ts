@@ -32,10 +32,18 @@ export type Item = ItemFields & {
   mask_url?: string | null; // white = kept, black = removed; for the cut-out editor
   wear_count: number;
   last_worn: string | null; // YYYY-MM-DD
+  draft?: boolean; // from "Many photos", not in the closet until its details are filled in
   slot?: Slot | null; // only on outfit pieces: where it goes in the outfit picture
 };
 export type Slot = 'top' | 'bottom' | 'dress' | 'shoes' | 'coat' | 'bag' | 'jewelry';
-export type ItemFilters = { section_id?: number; q?: string; color?: string; season?: string; tag?: string };
+export type ItemFilters = {
+  section_id?: number;
+  q?: string;
+  color?: string;
+  season?: string;
+  tag?: string;
+  drafts?: boolean; // only the photos from "Many photos" still waiting for their details
+};
 /** A photo ready to upload: a File/Blob on the web, a local file on phones. */
 export type Photo = { uri: string; blob?: Blob };
 
@@ -124,12 +132,14 @@ export function getItems(filters: ItemFilters = {}) {
 }
 
 export const getItem = (id: number) => authed<Item>(`/items/${id}`);
-export const updateItem = (id: number, fields: Partial<ItemFields>) => authed<Item>(`/items/${id}`, 'PATCH', fields);
+/** draft: false finishes a "Many photos" draft; the server refuses it until every detail is there. */
+export const updateItem = (id: number, fields: Partial<ItemFields> & { draft?: false }) =>
+  authed<Item>(`/items/${id}`, 'PATCH', fields);
 export const deleteItem = (id: number) => authed<void>(`/items/${id}`, 'DELETE');
 
-export function addItem(fields: ItemFields, photo: Photo | null, removeBackground = true) {
+export function addItem(fields: ItemFields, photo: Photo | null, removeBackground = true, draft = false) {
   const form = new FormData();
-  form.append('data', JSON.stringify({ ...fields, remove_background: removeBackground }));
+  form.append('data', JSON.stringify({ ...fields, remove_background: removeBackground, draft }));
   if (photo?.blob) form.append('photo', photo.blob, 'photo.jpg');
   // React Native's FormData sends a local file when given { uri, name, type }.
   else if (photo) form.append('photo', { uri: photo.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);

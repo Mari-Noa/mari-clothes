@@ -8,6 +8,8 @@ from app.features.closet.schemas import ItemIn, ItemOut, ItemPatch, SectionOut
 from app.features.users.service import AuthError
 from app.infra.storage import PhotoStorage
 
+NEW_ITEM = "New item"  # the name "Many photos" gives each photo until its details are filled in
+
 
 def to_out(item: Item, wears: tuple[int, date | None] = (0, None)) -> ItemOut:
     ready = item.photo_status == "ready"
@@ -28,6 +30,7 @@ def to_out(item: Item, wears: tuple[int, date | None] = (0, None)) -> ItemOut:
         mask_url=photos.signed_url(item.id, "mask") if cutout else None,
         wear_count=wears[0],
         last_worn=wears[1],
+        draft=item.draft,
     )
 
 
@@ -66,13 +69,13 @@ class ClosetService:
 
     def items(
         self, user_id: int, section_id: int | None = None, search: str | None = None,
-        color: str | None = None, season: str | None = None, tag: str | None = None,
+        color: str | None = None, season: str | None = None, tag: str | None = None, drafts: bool = False,
     ) -> list[ItemOut]:  # fmt: skip
         # shortcut: colour/season/tag filters run in Python; move them into SQL past a few thousand items.
         wears = self.repo.wear_stats(user_id)
         return [
             to_out(i, wears.get(i.id, (0, None)))
-            for i in self.repo.items(user_id, section_id, search)
+            for i in self.repo.items(user_id, section_id, search, drafts)
             if (not color or color in i.colors)
             and (not season or season in i.seasons)
             and (not tag or tag in i.tags)
@@ -156,6 +159,24 @@ class ClosetService:
         changes = data.model_dump(exclude_unset=True)
         if changes.get("section_id") is not None:
             self._check_section(user_id, changes["section_id"])
+        if (
+            item.draft and changes.get("draft") is False
+        ):  # checked before anything changes, so a refusal saves nothing
+            after = {k: v for k, v in changes.items() if v is not None}
+            name, colors = after.get("name", item.name), after.get("colors", item.colors)
+            seasons, tags = after.get("seasons", item.seasons), after.get("tags", item.tags)
+            missing = [
+                word
+                for word, empty in [
+                    ("a name", not name.strip() or name == NEW_ITEM),
+                    ("a colour", not colors),
+                    ("a season", not seasons),
+                    ("what it's good for", not tags),
+                ]
+                if empty
+            ]
+            if missing:
+                raise AuthError(422, f"Before it joins your closet, give it {', '.join(missing)}")
         for field, value in changes.items():
             if value is not None or field == "brand":  # brand is the only field that can be cleared
                 setattr(item, field, value)

@@ -6,7 +6,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Chip, ChipRow, Display, FadeIn, Field, Kicker, PressCard, swatches, Tag, Text, label } from '../../ui';
 import { ItemPhoto } from './ItemPhoto';
 import { pickPhotos } from './pickPhoto';
-import { UploadPanel, type Upload } from './UploadPanel';
+import { stepOf, UploadPanel, type Upload } from './UploadPanel';
 
 type Props = {
   title: string;
@@ -15,6 +15,7 @@ type Props = {
   options: Options;
   onOpen: (item: Item) => void;
   onAdd: () => void;
+  onFinishDrafts: () => void; // fill in the details of the photos added with "Many photos"
   onBack: () => void;
 };
 
@@ -22,7 +23,7 @@ type Props = {
 const SHAPES = [3 / 4, 1, 4 / 5, 2 / 3, 5 / 6, 1];
 
 /** A photo wall of the items in one section (or the whole closet), with search and filters. */
-export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd, onBack }: Props) {
+export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd, onBack, onFinishDrafts }: Props) {
   const { theme } = useTheme();
   const { width } = useWindowDimensions();
   const [filters, setFilters] = useState<ItemFilters>({ section_id: sectionId });
@@ -44,6 +45,13 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
   // Many photos at once: one item per photo, named "New item" for now. The server cuts them out one by one.
   // The side panel follows each photo: uploading, then the server's photo and cut-out steps.
   const [uploads, setUploads] = useState<Upload[]>([]);
+  const [drafts, setDrafts] = useState<Item[]>([]); // the uploaded photos, as the server sees them now
+  useEffect(() => {
+    const live = (u: Upload) => drafts.find((d) => d.id === u.item?.id);
+    if (!uploads.some((u) => !stepOf(u, live(u)).done)) return;
+    const timer = setTimeout(() => getItems({ drafts: true }).then(setDrafts, () => {}), 2000);
+    return () => clearTimeout(timer);
+  }, [uploads, drafts]);
   const busy = uploads.some((u) => u.state === 'waiting' || u.state === 'uploading');
   const addMany = async () => {
     const photos = await pickPhotos();
@@ -59,11 +67,11 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
       update(i, { state: 'uploading' });
       try {
         const fields = { name: 'New item', section_id: section, brand: null, colors: [], seasons: [], tags: [] };
-        update(i, { state: 'sent', item: await addItem(fields, photo) });
+        update(i, { state: 'sent', item: await addItem(fields, photo, true, true) }); // a draft until filled in
       } catch {
         update(i, { state: 'failed' }); // one bad photo doesn't stop the rest
       }
-      getItems(filters).then(setItems, () => {});
+      getItems({ drafts: true }).then(setDrafts, () => {});
     }
   };
 
@@ -186,7 +194,9 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
           ))}
         </View>
       </ScrollView>
-      {uploads.length > 0 && <UploadPanel uploads={uploads} items={items ?? []} onClose={() => setUploads([])} />}
+      {uploads.length > 0 && (
+        <UploadPanel uploads={uploads} items={drafts} onClose={() => setUploads([])} onFinish={onFinishDrafts} />
+      )}
       <View style={styles.fab}>
         <View style={styles.lift}>
           <Button kind="soft" title="+ Many photos" onPress={addMany} disabled={busy} />

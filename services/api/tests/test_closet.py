@@ -329,3 +329,32 @@ def test_hand_edits_work_without_the_ai(client):
     client.post(f"/items/{item['id']}/cutout/edits", headers=headers, json={"strokes": strokes})
     item = client.get(f"/items/{item['id']}", headers=headers).json()
     assert item["cutout_status"] == "ready" and item["cutout_url"]
+
+
+def test_many_photos_wait_as_drafts_until_every_detail_is_filled_in(client):
+    headers = auth(signup(client).json())
+    draft = add_item(
+        client, headers, photo(), name="New item", colors=[], seasons=[], tags=[], draft=True
+    ).json()
+    assert draft["draft"] is True
+    assert client.get("/items", headers=headers).json() == []  # not in the closet yet
+    assert [i["id"] for i in client.get("/items?drafts=true", headers=headers).json()] == [draft["id"]]
+    assert all(s["item_count"] == 0 for s in client.get("/sections", headers=headers).json())
+
+    # Finishing with details missing says what's missing, and changes nothing.
+    half = client.patch(f"/items/{draft['id']}", headers=headers, json={"section_id": 3, "draft": False})
+    assert (
+        half.status_code == 422 and "a name" in half.json()["detail"] and "a season" in half.json()["detail"]
+    )
+    assert client.get(f"/items/{draft['id']}", headers=headers).json()["section_id"] == 2
+
+    done = {
+        "name": "Wide jeans",
+        "section_id": 2,
+        "seasons": ["autumn"],
+        "tags": ["everyday"],
+        "draft": False,
+    }
+    finished = client.patch(f"/items/{draft['id']}", headers=headers, json=done).json()
+    assert finished["draft"] is False and finished["colors"] == ["navy"]  # the colour came from the photo
+    assert [i["name"] for i in client.get("/items", headers=headers).json()] == ["Wide jeans"]

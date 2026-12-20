@@ -7,6 +7,7 @@ import {
   getOptions,
   getSections,
   getToday,
+  saveOutfit,
   type Item,
   type Options,
   type Section,
@@ -15,6 +16,7 @@ import {
 } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Display, FadeIn, Field, Kicker, PressCard, Tag, Text, useToast } from '../../ui';
+import { OutfitCard } from '../outfits/OutfitCard';
 import { SKY } from '../outfits/OutfitsScreen';
 import { ItemForm } from './ItemForm';
 import { ItemPhoto } from './ItemPhoto';
@@ -26,7 +28,8 @@ type Page =
   | { name: 'sections' }
   | { name: 'items'; section?: Section }
   | { name: 'item'; item: Item; from: Page }
-  | { name: 'form'; item?: Item; section?: Section; from: Page };
+  | { name: 'form'; item?: Item; section?: Section; from: Page }
+  | { name: 'drafts' }; // filling in the details of photos from "Many photos", one after another
 
 const count = (n: number) => (n === 1 ? '1 item' : `${n} items`);
 
@@ -38,15 +41,18 @@ const greeting = () => {
 /** The closet: the sections first, then the items in one, then one item. */
 export function ClosetScreen({ userName }: { userName: string }) {
   const [today, setToday] = useState<{ weather: Weather | null; ideas: Suggestion[] } | null>(null);
+  const [pick, setPick] = useState(0); // which of today's ideas is showing; Shuffle moves to the next
   useEffect(() => {
-    getToday(1).then(setToday, () => {}); // the home page works without it
+    getToday(3).then(setToday, () => {}); // the home page works without it
   }, []);
+  const idea = today?.ideas.length ? today.ideas[pick % today.ideas.length] : null;
   const { theme } = useTheme();
   const toast = useToast();
   const { width } = useWindowDimensions();
   const [page, setPage] = useState<Page>({ name: 'sections' });
   const [sections, setSections] = useState<Section[] | null>(null);
   const [latest, setLatest] = useState<Item[]>([]);
+  const [drafts, setDrafts] = useState<Item[]>([]);
   const [options, setOptions] = useState<Options | null>(null);
   const [adding, setAdding] = useState(false);
   const [newSection, setNewSection] = useState('');
@@ -54,6 +60,7 @@ export function ClosetScreen({ userName }: { userName: string }) {
   const reload = useCallback(() => {
     getSections().then(setSections);
     getItems().then(setLatest, () => {});
+    getItems({ drafts: true }).then(setDrafts, () => {});
   }, []);
   useEffect(() => {
     reload();
@@ -74,6 +81,26 @@ export function ClosetScreen({ userName }: { userName: string }) {
           reload();
           toast(page.item ? 'Saved' : 'Added to your closet');
           setPage(page.from.name === 'item' ? { ...page.from, item } : page.from);
+        }}
+      />
+    );
+  }
+  if (page.name === 'drafts') {
+    const [next, ...rest] = drafts;
+    if (!next) return null;
+    return (
+      <ItemForm
+        key={next.id}
+        item={next}
+        left={rest.length}
+        sections={sections}
+        options={options}
+        onCancel={() => setPage({ name: 'sections' })}
+        onDone={() => {
+          toast('Added to your closet');
+          if (!rest.length) setPage({ name: 'sections' });
+          setDrafts(rest);
+          reload();
         }}
       />
     );
@@ -104,6 +131,7 @@ export function ClosetScreen({ userName }: { userName: string }) {
         options={options}
         onBack={() => (reload(), setPage({ name: 'sections' }))}
         onAdd={() => setPage({ name: 'form', section: page.section, from: page })}
+        onFinishDrafts={() => getItems({ drafts: true }).then((d) => (setDrafts(d), setPage({ name: 'drafts' })))}
         onOpen={(item) => setPage({ name: 'item', item, from: page })}
       />
     );
@@ -145,11 +173,33 @@ export function ClosetScreen({ userName }: { userName: string }) {
               {Math.round(today.weather.high)}° and {today.weather.sky} in {today.weather.city}
             </Text>
             <Text style={{ color: c.muted }} numberOfLines={2}>
-              {today.ideas[0]
-                ? `Wear today: ${today.ideas[0].items.map((i) => i.name).join(' + ')}`
-                : 'Add a top and a bottom to get an outfit for today'}
+              {idea ? 'Here is an outfit for it' : 'Add a top and a bottom to get an outfit for today'}
             </Text>
           </View>
+        </FadeIn>
+      )}
+      {today?.weather && idea && (
+        <FadeIn index={1} style={styles.todayOutfit}>
+          <OutfitCard
+            items={idea.items}
+            title="Wear today"
+            subtitle={idea.reason}
+            actions={
+              <>
+                {today.ideas.length > 1 && <Button kind="soft" title="↻ Shuffle" onPress={() => setPick(pick + 1)} />}
+                <Button
+                  kind="soft"
+                  title="♡ Save"
+                  onPress={() =>
+                    saveOutfit(idea.items, 'Weather look').then(
+                      () => toast('Saved to your outfits'),
+                      (e: Error) => toast(e.message),
+                    )
+                  }
+                />
+              </>
+            }
+          />
         </FadeIn>
       )}
       {today && !today.weather && (
@@ -172,6 +222,24 @@ export function ClosetScreen({ userName }: { userName: string }) {
           </View>
         </PressCard>
       </FadeIn>
+
+      {drafts.length > 0 && (
+        <FadeIn index={1}>
+          <PressCard
+            onPress={() => setPage({ name: 'drafts' })}
+            accessibilityLabel="Fill in the details of your new photos"
+            style={[styles.weather, { backgroundColor: c.soft, borderRadius: theme.radius }]}
+          >
+            <Text style={styles.sky}>📝</Text>
+            <View style={styles.weatherText}>
+              <Text style={styles.weatherTitle}>
+                {drafts.length === 1 ? '1 new photo needs' : `${drafts.length} new photos need`} details
+              </Text>
+              <Text style={{ color: c.muted }}>They join your closet once you fill them in. Tap to start.</Text>
+            </View>
+          </PressCard>
+        </FadeIn>
+      )}
 
       <FadeIn index={2}>
         <WhatsNew />
@@ -252,6 +320,7 @@ const styles = StyleSheet.create({
   weather: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
   sky: { fontSize: 34 },
   weatherText: { flex: 1, gap: 2 },
+  todayOutfit: { width: '100%', maxWidth: 360 },
   weatherTitle: { fontWeight: '700', fontSize: 16 },
   screen: { gap: 24, paddingBottom: 32 },
   grow: { flex: 1, gap: 2 },

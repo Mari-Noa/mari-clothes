@@ -2,7 +2,7 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { photoSrc, type Item } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Kicker, Text } from '../../ui';
+import { Button, Kicker, Text } from '../../ui';
 
 /** One photo of a "many photos" upload: the local picture, then the item the server made from it. */
 export type Upload = { uri: string; state: 'waiting' | 'uploading' | 'sent' | 'failed'; item?: Item };
@@ -20,7 +20,17 @@ export function stepOf(upload: Upload, live?: Item): { text: string; done: boole
 }
 
 /** A small card on the side that follows each photo of a batch until it's ready. */
-export function UploadPanel({ uploads, items, onClose }: { uploads: Upload[]; items: Item[]; onClose: () => void }) {
+export function UploadPanel({
+  uploads,
+  items,
+  onClose,
+  onFinish,
+}: {
+  uploads: Upload[];
+  items: Item[];
+  onClose: () => void;
+  onFinish: () => void; // open the details form for the new photos
+}) {
   const { theme } = useTheme();
   const c = theme.colors;
   const steps = uploads.map((u) =>
@@ -39,7 +49,9 @@ export function UploadPanel({ uploads, items, onClose }: { uploads: Upload[]; it
       accessibilityLiveRegion="polite"
     >
       <View style={styles.head}>
-        <Kicker>{all ? 'All photos ready' : `Adding photos · ${finished} of ${uploads.length}`}</Kicker>
+        <Kicker>
+          {all ? 'Photos ready · now add their details' : `Adding photos · ${finished} of ${uploads.length}`}
+        </Kicker>
         {all && (
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}>
             <Text style={{ color: c.muted }}>✕</Text>
@@ -66,6 +78,7 @@ export function UploadPanel({ uploads, items, onClose }: { uploads: Upload[]; it
           );
         })}
       </ScrollView>
+      {all && uploads.some((u) => u.state === 'sent') && <Button title="Fill in their details →" onPress={onFinish} />}
     </View>
   );
 }

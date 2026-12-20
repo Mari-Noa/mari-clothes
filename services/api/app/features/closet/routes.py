@@ -62,9 +62,10 @@ def delete_section(section_id: int, user: CurrentUser, service: Service) -> Resp
 @router.get("/items")
 def items(
     user: CurrentUser, service: Service, section_id: int | None = None, q: str | None = None,
-    color: Color | None = None, season: Season | None = None, tag: Tag | None = None,
+    color: Color | None = None, season: Season | None = None, tag: Tag | None = None, drafts: bool = False,
 ) -> list[ItemOut]:  # fmt: skip
-    return service.items(user.id, section_id, q, color, season, tag)
+    """Your closet; drafts=true lists only the photos still waiting for their details instead."""
+    return service.items(user.id, section_id, q, color, season, tag, drafts)
 
 
 @router.post("/items", status_code=201)

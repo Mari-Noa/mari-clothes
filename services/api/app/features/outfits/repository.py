@@ -12,7 +12,8 @@ class OutfitRepository:
         self.db = db
 
     def items(self, user_id: int) -> list[Item]:
-        return list(self.db.scalars(select(Item).where(Item.user_id == user_id).order_by(Item.id)))
+        query = select(Item).where(Item.user_id == user_id, Item.draft.is_(False))
+        return list(self.db.scalars(query.order_by(Item.id)))
 
     def section_names(self, user_id: int) -> dict[int, str]:
         rows = self.db.execute(

@@ -15,7 +15,7 @@ class ClosetRepository:
     def sections(self, user_id: int) -> list[tuple[Section, int]]:
         counts = (
             select(Item.section_id, func.count().label("n"))
-            .where(Item.user_id == user_id)
+            .where(Item.user_id == user_id, Item.draft.is_(False))
             .group_by(Item.section_id)
             .subquery()
         )
@@ -31,8 +31,12 @@ class ClosetRepository:
         section = self.db.get(Section, section_id)
         return section if section and section.user_id in (None, user_id) else None
 
-    def items(self, user_id: int, section_id: int | None, search: str | None) -> list[Item]:
-        query = select(Item).where(Item.user_id == user_id).order_by(Item.created_at.desc(), Item.id.desc())
+    def items(
+        self, user_id: int, section_id: int | None, search: str | None, drafts: bool = False
+    ) -> list[Item]:
+        """The closet, or (drafts=True) only the photos still waiting for their details."""
+        query = select(Item).where(Item.user_id == user_id, Item.draft.is_(drafts))
+        query = query.order_by(Item.created_at.desc(), Item.id.desc())
         if section_id:
             query = query.where(Item.section_id == section_id)
         if search:

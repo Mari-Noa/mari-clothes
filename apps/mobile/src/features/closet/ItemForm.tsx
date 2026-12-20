@@ -27,14 +27,15 @@ type Props = {
   options: Options;
   onDone: (item: Item) => void;
   onCancel: () => void;
+  left?: number; // finishing "Many photos" drafts: how many still wait after this one
 };
 
 /** Add a new item, or edit one (the photo can only be chosen when adding). */
-export function ItemForm({ item, sectionId, sections, options, onDone, onCancel }: Props) {
+export function ItemForm({ item, sectionId, sections, options, onDone, onCancel, left = 0 }: Props) {
   const { theme } = useTheme();
   const [fields, setFields] = useState<ItemFields>({
-    name: item?.name ?? '',
-    section_id: item?.section_id ?? sectionId ?? sections[0]?.id,
+    name: item?.draft && item.name === 'New item' ? '' : (item?.name ?? ''),
+    section_id: item?.draft ? 0 : (item?.section_id ?? sectionId ?? sections[0]?.id), // a draft's section is a guess
     brand: item?.brand ?? null,
     colors: item?.colors ?? [],
     seasons: item?.seasons ?? [],
@@ -98,7 +99,7 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
         if (mode === 'hand' && photo) return brush(added); // the editor's Save or Cancel finishes
         return onDone(await added);
       }
-      let saved = await updateItem(item.id, clean);
+      let saved = await updateItem(item.id, item.draft ? { ...clean, draft: false } : clean);
       if (mode === 'keep' && hadCutout) saved = await keepOriginalPhoto(item.id);
       if (mode === 'ai' && !hadCutout) saved = await removeBackground(item.id);
       onDone(saved);
@@ -117,6 +118,19 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
       />
     );
 
+  // A draft needs everything (brand stays optional); a normal item just a name and a section.
+  const missing = [
+    !fields.name.trim() && 'a name',
+    !fields.section_id && 'a section',
+    ...(item?.draft
+      ? [
+          !fields.colors.length && 'a colour',
+          !fields.seasons.length && 'a season',
+          !fields.tags.length && 'what it’s good for',
+        ]
+      : []),
+  ].filter(Boolean) as string[];
+
   const shown = item && cardPhoto(item);
   const preview = photo?.uri ?? (shown ? photoSrc(shown) : null);
   const hasPhoto = Boolean(photo || item?.photo_status === 'ready');
@@ -134,8 +148,14 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
           <Button quiet title="← Cancel" onPress={onCancel} />
         </View>
         <FadeIn>
-          <Kicker>{item ? 'Change the details' : 'New in your closet'}</Kicker>
-          <Display size={40}>{item ? 'Edit item' : 'Add an item'}</Display>
+          <Kicker>
+            {item?.draft
+              ? `Fill in every detail to add it${left ? ` · ${left} more after this` : ''}`
+              : item
+                ? 'Change the details'
+                : 'New in your closet'}
+          </Kicker>
+          <Display size={40}>{item?.draft ? 'Finish new item' : item ? 'Edit item' : 'Add an item'}</Display>
         </FadeIn>
 
         {step(1, 'The photo')}
@@ -251,10 +271,13 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
             {error}
           </Text>
         )}
+        {missing.length > 0 && item?.draft && (
+          <Text style={{ color: c.muted }}>Still needed: {missing.join(', ')}</Text>
+        )}
         <Button
-          title={busy ? 'Saving…' : item ? 'Save changes' : 'Add to my closet'}
+          title={busy ? 'Saving…' : item && !item.draft ? 'Save changes' : 'Add to my closet'}
           onPress={save}
-          disabled={busy || !fields.name.trim()}
+          disabled={busy || missing.length > 0}
         />
       </View>
     </View>

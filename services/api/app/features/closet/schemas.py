@@ -38,6 +38,7 @@ class ItemIn(BaseModel):
     seasons: list[Season] = []
     tags: list[Tag] = []
     remove_background: bool = True  # make a see-through cut-out of the photo
+    draft: bool = False  # many photos at once: details are filled in afterwards
 
 
 class ItemPatch(BaseModel):
@@ -49,6 +50,7 @@ class ItemPatch(BaseModel):
     colors: list[Color] | None = None
     seasons: list[Season] | None = None
     tags: list[Tag] | None = None
+    draft: Literal[False] | None = None  # False finishes a draft; it then needs every detail
 
 
 class Stroke(BaseModel):
@@ -80,6 +82,7 @@ class ItemOut(BaseModel):
     mask_url: str | None = None  # what the cut-out keeps (white) and drops (black), for the editor
     wear_count: int = 0
     last_worn: date | None = None
+    draft: bool = False
     slot: str | None = (
         None  # in outfits only: top, bottom, dress, shoes, coat, bag or jewelry, for the layout
     )

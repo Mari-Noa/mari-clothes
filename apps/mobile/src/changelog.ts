@@ -6,6 +6,18 @@ export type Release = { version: string; date?: string; changes: string[] };
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.14',
+    date: '2026-12-20',
+    changes: ['Today’s outfit for the weather on the home page, with Shuffle and Save'],
+  },
+  {
+    version: '1.13',
+    date: '2026-12-20',
+    changes: [
+      'Photos from “Many photos” wait as drafts until you fill in every detail, so nothing lands in the wrong section',
+    ],
+  },
+  {
     version: '1.12',
     date: '2026-12-20',
     changes: [
