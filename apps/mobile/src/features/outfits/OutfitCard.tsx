@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { type Item, type Layout, type Slot } from '../../api/client';
 import { ThemeOverride, useTheme } from '../../theme/ThemeProvider';
@@ -55,11 +55,18 @@ export function vibeOf(items: Item[]) {
 export function OutfitCard(props: Parameters<typeof Card>[0]) {
   const { vibeCards } = useTheme();
   const vibe = vibeCards ? vibeOf(props.items) : null;
-  if (!vibe) return <Card {...props} />;
+  const [big, setBig] = useState(false);
+  const dress = (card: ReactNode) => (vibe ? <ThemeOverride name={vibe.theme}>{card}</ThemeOverride> : card);
   return (
-    <ThemeOverride name={vibe.theme}>
-      <Card {...props} vibe={vibe.label} />
-    </ThemeOverride>
+    <>
+      {dress(<Card {...props} vibe={vibe?.label} onOpen={() => setBig(true)} />)}
+      {/* Tap the pictures to see the outfit big; tap anywhere to close. */}
+      <Modal visible={big} transparent animationType="fade" onRequestClose={() => setBig(false)}>
+        <Pressable style={styles.shade} onPress={() => setBig(false)} accessibilityLabel="Close">
+          <View style={styles.big}>{dress(<Card {...props} actions={undefined} vibe={vibe?.label} />)}</View>
+        </Pressable>
+      </Modal>
+    </>
   );
 }
 
@@ -70,6 +77,7 @@ function Card({
   actions,
   layout,
   vibe,
+  onOpen,
 }: {
   items: Item[];
   title: string;
@@ -77,6 +85,7 @@ function Card({
   actions?: ReactNode;
   layout?: Layout | null; // a hand-built outfit: every piece where its owner put it
   vibe?: string;
+  onOpen?: () => void;
 }) {
   const { theme } = useTheme();
   const c = theme.colors;
@@ -103,45 +112,52 @@ function Card({
       style={[styles.card, { backgroundColor: c.surface, borderRadius: theme.radius }, theme.card]}
       accessibilityLabel={`${title}: ${items.map((i) => i.name).join(', ')}`}
     >
-      {layout && items.every((i) => layout[i.id]) ? (
-        <View style={styles.free}>
-          {items.map((item) => {
-            const [x, y, size, turn = 0] = layout[item.id];
-            const box = { left: `${x * 100}%`, top: `${y * 100}%`, width: `${size * 100}%` } as const;
-            return (
-              <View key={item.id} style={[styles.spot, box, { transform: [{ rotate: `${turn}deg` }] }]}>
-                <ItemPhoto item={item} />
-              </View>
-            );
-          })}
-        </View>
-      ) : (
-        <View style={styles.free}>
-          {sorted.map((item, i) => {
-            const [x, y, w, h, turn] = boxes[i];
-            const box = {
-              left: `${x * 100}%`,
-              top: `${y * 100}%`,
-              width: `${w * 100}%`,
-              height: `${h * 100}%`,
-            } as const;
-            return (
-              <View key={item.id} style={[styles.laid, box, { transform: [{ rotate: `${turn}deg` }] }]}>
-                {picture(item, i)}
-              </View>
-            );
-          })}
-        </View>
-      )}
+      <Pressable
+        onPress={onOpen}
+        disabled={!onOpen}
+        accessibilityRole="button"
+        accessibilityLabel="See the outfit bigger"
+      >
+        {layout && items.every((i) => layout[i.id]) ? (
+          <View style={styles.free}>
+            {items.map((item) => {
+              const [x, y, size, turn = 0] = layout[item.id];
+              const box = { left: `${x * 100}%`, top: `${y * 100}%`, width: `${size * 100}%` } as const;
+              return (
+                <View key={item.id} style={[styles.spot, box, { transform: [{ rotate: `${turn}deg` }] }]}>
+                  <ItemPhoto item={item} />
+                </View>
+              );
+            })}
+          </View>
+        ) : (
+          <View style={styles.free}>
+            {sorted.map((item, i) => {
+              const [x, y, w, h, turn] = boxes[i];
+              const box = {
+                left: `${x * 100}%`,
+                top: `${y * 100}%`,
+                width: `${w * 100}%`,
+                height: `${h * 100}%`,
+              } as const;
+              return (
+                <View key={item.id} style={[styles.laid, box, { transform: [{ rotate: `${turn}deg` }] }]}>
+                  {picture(item, i)}
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </Pressable>
       {vibe && (
         <View style={[styles.vibe, { backgroundColor: c.accent, borderRadius: theme.buttonRadius ?? 999 }]}>
           <Text style={[styles.vibeText, { color: c.onAccent }, theme.upperLabels && styles.upper]}>{vibe}</Text>
         </View>
       )}
       <View style={styles.text}>
-        <Text style={[styles.title, vibe ? { fontFamily: theme.fonts.display, fontSize: 17 } : null]}>{title}</Text>
-        {subtitle && <Kicker style={styles.plain}>{subtitle}</Kicker>}
-        <Text numberOfLines={2} style={[styles.names, { color: c.muted }]}>
+        <Text style={[styles.title, vibe ? { fontFamily: theme.fonts.display, fontSize: 14 } : null]}>{title}</Text>
+        {subtitle && <Kicker style={[styles.plain, styles.small]}>{subtitle}</Kicker>}
+        <Text numberOfLines={1} style={[styles.names, { color: c.muted }]}>
           {items.map((i) => i.name).join(' · ')}
         </Text>
       </View>
@@ -151,6 +167,14 @@ function Card({
 }
 
 const styles = StyleSheet.create({
+  shade: {
+    flex: 1,
+    backgroundColor: 'rgba(20, 12, 12, 0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  big: { width: '100%', maxWidth: 440 },
   card: { overflow: 'hidden', boxShadow: '0px 4px 16px rgba(40, 30, 30, 0.07)' },
   free: { aspectRatio: BOARD_RATIO, overflow: 'hidden' },
   spot: { position: 'absolute', aspectRatio: 1 },
@@ -165,12 +189,14 @@ const styles = StyleSheet.create({
     boxShadow: '0px 3px 10px rgba(40, 30, 30, 0.18)', // plain photos overlap too, so lift each one a little
   },
   noPhoto: { textAlign: 'center', padding: 6 },
-  vibe: { position: 'absolute', top: 10, left: 10, paddingHorizontal: 10, paddingVertical: 4 },
-  vibeText: { fontSize: 11, fontWeight: '700' },
+  vibe: { position: 'absolute', top: 8, left: 8, paddingHorizontal: 8, paddingVertical: 2 },
+  vibeText: { fontSize: 9, fontWeight: '700' },
   upper: { textTransform: 'uppercase', letterSpacing: 1 },
   plain: { textTransform: 'none', letterSpacing: 0 }, // long reasons stay easy to read in CAPITALS themes
-  text: { paddingHorizontal: 14, paddingTop: 10, gap: 3 },
-  title: { fontSize: 15, fontWeight: '600' },
-  names: { fontSize: 12 },
+  // Small text, so the outfit itself gets the room.
+  text: { paddingHorizontal: 10, paddingVertical: 6, gap: 1 },
+  small: { fontSize: 11 },
+  title: { fontSize: 12, fontWeight: '600' },
+  names: { fontSize: 10 },
   actions: { flexDirection: 'row', gap: 8, padding: 12, flexWrap: 'wrap' },
 });

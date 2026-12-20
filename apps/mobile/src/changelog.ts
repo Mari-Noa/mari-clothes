@@ -6,6 +6,15 @@ export type Release = { version: string; date?: string; changes: string[] };
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.24',
+    date: '2026-12-20',
+    changes: [
+      'Smaller text on outfit cards, so you see more of the outfit',
+      'Tap an outfit to see it big',
+      'Fixed: theme photos now fill the banner and the background on a computer',
+    ],
+  },
+  {
     version: '1.23',
     date: '2026-12-20',
     changes: ['Outfit cards can all look the same in your own theme: Me → Theme → Outfit cards'],

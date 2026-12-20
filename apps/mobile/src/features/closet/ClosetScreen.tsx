@@ -175,7 +175,7 @@ export function ClosetScreen({ userName }: { userName: string }) {
             <Image
               source={theme.photo}
               resizeMode="cover"
-              style={theme.photoSide ? styles.bannerPhotoSide : StyleSheet.absoluteFill}
+              style={theme.photoSide ? styles.bannerPhotoSide : styles.fill}
               accessibilityIgnoresInvertColors
             />
             {/* fades the photo into the page colour behind the words, so they stay readable */}
@@ -365,7 +365,9 @@ const veil = (color: string) =>
 const styles = StyleSheet.create({
   banner: { minHeight: 180, padding: 18, justifyContent: 'flex-end', overflow: 'hidden' },
   bannerSide: { paddingRight: '50%' },
-  bannerPhotoSide: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '46%' },
+  bannerPhotoSide: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '46%', height: '100%' },
+  // On the web a bundled photo brings its own pixel size, so stretch it explicitly or it stays small.
+  fill: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   weather: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
   sky: { fontSize: 34 },
   weatherText: { flex: 1, gap: 2 },

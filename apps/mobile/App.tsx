@@ -45,12 +45,7 @@ function Root() {
     <SafeAreaView style={[styles.container, { backgroundColor: c.background }]}>
       {backdrop && theme.photo && (
         <>
-          <Image
-            source={theme.photo}
-            resizeMode="cover"
-            style={StyleSheet.absoluteFill}
-            accessibilityIgnoresInvertColors
-          />
+          <Image source={theme.photo} resizeMode="cover" style={styles.fill} accessibilityIgnoresInvertColors />
           <View style={[StyleSheet.absoluteFill, { backgroundColor: `${c.background}66` }]} />
         </>
       )}
@@ -107,6 +102,8 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  // On the web a bundled photo brings its own pixel size, so stretch it explicitly or it stays small.
+  fill: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   container: { flex: 1 },
   grow: { flex: 1, width: '100%', maxWidth: 960, alignSelf: 'center' },
   center: { alignItems: 'center', justifyContent: 'center', padding: 20 },
