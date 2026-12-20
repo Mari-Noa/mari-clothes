@@ -19,6 +19,7 @@ import {
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Display, FadeIn, Kicker, Tag, Text, label, useToast } from '../../ui';
 import { OutfitCard } from '../outfits/OutfitCard';
+import { CutoutEditor } from './CutoutEditor';
 
 type Props = {
   item: Item;
@@ -45,6 +46,7 @@ export function ItemScreen({ item, sections, onChange, onEdit, onDeleted, onBack
   const [zoomed, setZoomed] = useState(false);
   const [ideas, setIdeas] = useState<Suggestion[]>([]);
   const [original, setOriginal] = useState(false);
+  const [fixing, setFixing] = useState(false);
   const toast = useToast();
   const update = (call: Promise<Item>, message?: string) =>
     call.then(onChange).then(
@@ -80,6 +82,15 @@ export function ItemScreen({ item, sections, onChange, onEdit, onDeleted, onBack
       </View>
     );
 
+  if (fixing)
+    return (
+      <CutoutEditor
+        item={item}
+        onCancel={() => setFixing(false)}
+        onDone={(edited) => (onChange(edited), setFixing(false), setOriginal(false))}
+      />
+    );
+
   return (
     <ScrollView contentContainerStyle={styles.screen} showsVerticalScrollIndicator={false}>
       <View style={styles.back}>
@@ -112,6 +123,7 @@ export function ItemScreen({ item, sections, onChange, onEdit, onDeleted, onBack
                     title={original ? 'Show cut-out' : 'Show original'}
                     onPress={() => setOriginal(!original)}
                   />
+                  <Button kind="soft" title="🖌 Fix by hand" onPress={() => setFixing(true)} />
                   <Button
                     quiet
                     title="Cut-out looks wrong"
@@ -121,13 +133,16 @@ export function ItemScreen({ item, sections, onChange, onEdit, onDeleted, onBack
               ) : item.cutout_status === 'processing' ? (
                 <Kicker>Removing the background…</Kicker>
               ) : (
-                <Button
-                  kind="soft"
-                  title={
-                    item.cutout_status === 'failed' ? '✂ Try removing the background again' : '✂ Remove background'
-                  }
-                  onPress={() => update(removeBackground(item.id))}
-                />
+                <>
+                  <Button
+                    kind="soft"
+                    title={
+                      item.cutout_status === 'failed' ? '✂ Try removing the background again' : '✂ Remove background'
+                    }
+                    onPress={() => update(removeBackground(item.id))}
+                  />
+                  <Button kind="soft" title="🖌 Remove it by hand" onPress={() => setFixing(true)} />
+                </>
               )}
             </View>
           )}

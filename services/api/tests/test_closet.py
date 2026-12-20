@@ -9,7 +9,13 @@ from pillow_heif import from_pillow
 from app import settings
 from tests.test_users import auth, signup
 
-PNG = b"\x89PNG\r\n\x1a\n fake cut-out"
+
+def fake_ai(img):
+    """Stands in for the AI model: says the clothing is the middle of the photo."""
+    mask = Image.new("L", img.size, 0)
+    w, h = img.size
+    ImageDraw.Draw(mask).rectangle((w // 4, h // 4, w * 3 // 4, h * 3 // 4), fill=255)
+    return mask
 
 
 def photo(fmt="JPEG", size=(2400, 1800)) -> bytes:
@@ -142,13 +148,14 @@ def test_photos_get_a_see_through_cutout(client, monkeypatch, tmp_path):
 
     (tmp_path / "model.onnx").touch()
     monkeypatch.setattr(settings, "CUTOUT_MODEL", str(tmp_path / "model.onnx"))
-    monkeypatch.setattr(cutout, "cut_out", lambda jpeg: PNG)  # the real model is tested on its own below
+    monkeypatch.setattr(cutout, "mask_of", fake_ai)  # the real model is tested on its own below
     headers = auth(signup(client).json())
     item = add_item(client, headers, photo()).json()
     item = client.get(f"/items/{item['id']}", headers=headers).json()
     assert item["cutout_status"] == "ready"
     answer = client.get(item["cutout_url"])
-    assert answer.headers["content-type"] == "image/webp" and answer.content == PNG
+    assert answer.headers["content-type"] == "image/webp"
+    assert Image.open(BytesIO(answer.content)).mode == "RGBA"
 
     item = client.delete(f"/items/{item['id']}/cutout", headers=headers).json()  # it came out wrong
     assert (item["cutout_status"], item["cutout_url"]) == ("none", None)
@@ -163,7 +170,7 @@ def test_keep_the_background_when_asked(client, monkeypatch, tmp_path):
 
     (tmp_path / "model.onnx").touch()
     monkeypatch.setattr(settings, "CUTOUT_MODEL", str(tmp_path / "model.onnx"))
-    monkeypatch.setattr(cutout, "cut_out", lambda jpeg: PNG)
+    monkeypatch.setattr(cutout, "mask_of", fake_ai)
     headers = auth(signup(client).json())
     item = add_item(client, headers, photo(), remove_background=False).json()
     item = client.get(f"/items/{item['id']}", headers=headers).json()
@@ -188,7 +195,8 @@ def test_real_model_cuts_out_a_shirt():
                                  (170, 260), (100, 220)], fill=(200, 40, 50))  # fmt: skip
     out = BytesIO()
     img.save(out, "JPEG")
-    cut = Image.open(BytesIO(cutout.cut_out(out.getvalue())))
+    img = cutout.photo_of(out.getvalue())
+    cut = Image.open(BytesIO(cutout.finish(img, cutout.ai_mask(img))))
     assert cut.format == "WEBP" and cut.mode == "RGBA" and cut.size[0] < 600  # trimmed to the shirt
     assert cut.getpixel((cut.size[0] // 2, cut.size[1] // 2))[3] > 200  # the shirt stays solid
 
@@ -243,7 +251,7 @@ def test_cutouts_wait_while_the_pi_is_busy(client, monkeypatch, tmp_path):
 
     (tmp_path / "model.onnx").touch()
     monkeypatch.setattr(settings, "CUTOUT_MODEL", str(tmp_path / "model.onnx"))
-    monkeypatch.setattr(cutout, "cut_out", lambda jpeg: PNG)
+    monkeypatch.setattr(cutout, "mask_of", fake_ai)
     answers = iter([True, True, False])  # busy, still busy, free
     monkeypatch.setattr(tasks, "cpu_busy", lambda: next(answers))
     headers = auth(signup(client).json())
@@ -264,7 +272,7 @@ def test_old_png_cutouts_still_show_and_get_shrunk(client, monkeypatch, tmp_path
 
     (tmp_path / "model.onnx").touch()
     monkeypatch.setattr(settings, "CUTOUT_MODEL", str(tmp_path / "model.onnx"))
-    monkeypatch.setattr(cutout, "cut_out", lambda jpeg: PNG)
+    monkeypatch.setattr(cutout, "mask_of", fake_ai)
     headers = auth(signup(client).json())
     item = client.get(f"/items/{add_item(client, headers, photo()).json()['id']}", headers=headers).json()
     # Pretend it was made last week, as a PNG.
@@ -283,3 +291,41 @@ def test_old_png_cutouts_still_show_and_get_shrunk(client, monkeypatch, tmp_path
         answer.headers["content-type"] == "image/webp" and Image.open(BytesIO(answer.content)).mode == "RGBA"
     )
     assert shrink.shrink() == (0, 0)  # safe to run again
+
+
+def test_fix_the_cutout_by_hand(client, monkeypatch, tmp_path):
+    from app.features.closet import cutout
+
+    (tmp_path / "model.onnx").touch()
+    monkeypatch.setattr(settings, "CUTOUT_MODEL", str(tmp_path / "model.onnx"))
+    monkeypatch.setattr(cutout, "mask_of", fake_ai)
+    headers = auth(signup(client).json())
+    item = client.get(f"/items/{add_item(client, headers, photo()).json()['id']}", headers=headers).json()
+    mask = Image.open(BytesIO(client.get(item["mask_url"]).content))
+    assert mask.getpixel((mask.size[0] // 2, mask.size[1] // 2)) == 255  # the AI kept the middle
+
+    strokes = [
+        {"x": 0.5, "y": 0.5, "r": 0.05, "erase": True},  # wipe a hole in the middle
+        {"x": 0.05, "y": 0.05, "r": 0.04, "erase": False},  # bring back the top-left corner
+    ]
+    edited = client.post(f"/items/{item['id']}/cutout/edits", headers=headers, json={"strokes": strokes})
+    assert edited.status_code == 202
+    item = client.get(f"/items/{item['id']}", headers=headers).json()
+    assert item["cutout_status"] == "ready"
+    mask = Image.open(BytesIO(client.get(item["mask_url"]).content))
+    w, h = mask.size
+    assert mask.getpixel((w // 2, h // 2)) == 0 and mask.getpixel((int(w * 0.05), int(h * 0.05))) == 255
+    cut = Image.open(BytesIO(client.get(item["cutout_url"]).content))
+    assert cut.size[0] > w * 0.6  # the AI kept the middle half; with the corner back, the cut-out reaches it
+
+    too_big = {"strokes": [{"x": 2, "y": 0, "r": 0.1, "erase": True}]}
+    assert client.post(f"/items/{item['id']}/cutout/edits", headers=headers, json=too_big).status_code == 422
+
+
+def test_hand_edits_work_without_the_ai(client):
+    headers = auth(signup(client).json())  # no model here: editing starts from the whole photo
+    item = client.get(f"/items/{add_item(client, headers, photo()).json()['id']}", headers=headers).json()
+    strokes = [{"x": 0.1, "y": 0.5, "r": 0.1, "erase": True}]
+    client.post(f"/items/{item['id']}/cutout/edits", headers=headers, json={"strokes": strokes})
+    item = client.get(f"/items/{item['id']}", headers=headers).json()
+    assert item["cutout_status"] == "ready" and item["cutout_url"]

@@ -11,6 +11,7 @@ from app.features.closet.models import Item
 from app.features.closet.repository import ClosetRepository
 from app.features.closet.schemas import (
     Color,
+    CutoutEdit,
     ItemIn,
     ItemOut,
     ItemPatch,
@@ -104,6 +105,12 @@ def request_cutout(item_id: int, user: CurrentUser, service: Service) -> ItemOut
     return service.request_cutout(user.id, item_id)
 
 
+@router.post("/items/{item_id}/cutout/edits", status_code=202)
+def edit_cutout(item_id: int, data: CutoutEdit, user: CurrentUser, service: Service) -> ItemOut:
+    """Erase or bring back parts of the cut-out by hand."""
+    return service.edit_cutout(user.id, item_id, [s.model_dump() for s in data.strokes])
+
+
 @router.delete("/items/{item_id}/cutout")
 def remove_cutout(item_id: int, user: CurrentUser, service: Service) -> ItemOut:
     return service.remove_cutout(user.id, item_id)
@@ -128,12 +135,14 @@ def photo(
     item = db.get(Item, item_id)
     if not photos.check_signature(item_id, size, expires, sig) or not item or item.photo_status != "ready":
         raise HTTPException(404, "Photo not found")
-    if size == "cutout" and item.cutout_status != "ready":
+    if size in ("cutout", "mask") and item.cutout_status != "ready":
         raise HTTPException(404, "Photo not found")
-    storage, media = get_storage(), "image/webp" if size == "cutout" else "image/jpeg"
+    storage, media = get_storage(), {"cutout": "image/webp", "mask": "image/png"}.get(size, "image/jpeg")
     try:
         data = storage.load(photos.photo_key(item.user_id, item.id, size))
     except Exception:
+        if size == "mask":
+            raise HTTPException(404, "No mask for this cut-out yet") from None  # cut-outs from before masks
         if size != "cutout":
             raise
         # shortcut: an old PNG cut-out not converted yet; remove this fallback once shrink has run on the Pis.

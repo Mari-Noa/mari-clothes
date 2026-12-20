@@ -7,7 +7,7 @@ from functools import cache
 from io import BytesIO
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 from app import settings
 
@@ -36,17 +36,44 @@ def mask_of(img: Image.Image) -> Image.Image:
     return Image.fromarray((pred * 255).astype(np.uint8)).resize(img.size, Image.LANCZOS)
 
 
-def cut_out(jpeg: bytes, size: int = 800) -> bytes | None:
-    """A see-through WebP of just the clothing, trimmed to its edges. None when the model finds almost nothing."""
+SIZE_OUT = 800  # cut-outs and their masks are this big on the longest side
+
+
+def photo_of(jpeg: bytes) -> Image.Image:
     with Image.open(BytesIO(jpeg)) as img:
         img = img.convert("RGB")
-        img.thumbnail((size, size))
-    mask = mask_of(img).filter(ImageFilter.GaussianBlur(1))  # soften jagged edges
-    if np.asarray(mask).mean() < 255 * 0.03:  # under 3% of the photo: the model missed, keep the original
+        img.thumbnail((SIZE_OUT, SIZE_OUT))
+    return img
+
+
+def ai_mask(img: Image.Image) -> Image.Image:
+    return mask_of(img).filter(ImageFilter.GaussianBlur(1))  # soften jagged edges
+
+
+def paint(mask: Image.Image, strokes: list[dict]) -> Image.Image:
+    """Apply brush dabs from the editor: x, y and r are shares of the photo's width/height, erase or bring back."""
+    mask = mask.copy()
+    draw = ImageDraw.Draw(mask)
+    w, h = mask.size
+    for s in strokes:
+        x, y, r = s["x"] * w, s["y"] * h, s["r"] * w
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=0 if s["erase"] else 255)
+    return mask
+
+
+def finish(img: Image.Image, mask: Image.Image) -> bytes | None:
+    """A see-through WebP of just the clothing, trimmed to its edges. None when the mask covers almost nothing."""
+    if np.asarray(mask).mean() < 255 * 0.03:  # under 3% of the photo: nothing to show, keep the original
         return None
+    img = img.copy()
     img.putalpha(mask)
-    img = img.crop(mask.point(lambda v: 255 if v > 24 else 0).getbbox())
-    return to_webp(img)
+    return to_webp(img.crop(mask.point(lambda v: 255 if v > 24 else 0).getbbox()))
+
+
+def mask_png(mask: Image.Image) -> bytes:
+    out = BytesIO()
+    mask.save(out, "PNG", optimize=True)  # black and white with soft edges: a few KB
+    return out.getvalue()
 
 
 def to_webp(img: Image.Image) -> bytes:

@@ -10,7 +10,7 @@ Color = Literal[
 ]  # fmt: skip
 Season = Literal["spring", "summer", "autumn", "winter"]
 Tag = Literal["everyday", "work", "sport", "party", "date", "formal"]
-PhotoSize = Literal["full", "thumb", "cutout"]
+PhotoSize = Literal["full", "thumb", "cutout", "mask"]
 
 
 class Options(BaseModel):
@@ -51,6 +51,19 @@ class ItemPatch(BaseModel):
     tags: list[Tag] | None = None
 
 
+class Stroke(BaseModel):
+    """One brush dab in the cut-out editor. x, y: where on the photo (0-1); r: brush size, a share of its width."""
+
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    r: float = Field(ge=0.002, le=0.3)
+    erase: bool  # True wipes the background away, False brings the photo back
+
+
+class CutoutEdit(BaseModel):
+    strokes: list[Stroke] = Field(min_length=1, max_length=5000)
+
+
 class ItemOut(BaseModel):
     id: int
     name: str
@@ -64,6 +77,7 @@ class ItemOut(BaseModel):
     photo_url: str | None
     cutout_status: str = "none"
     cutout_url: str | None = None
+    mask_url: str | None = None  # what the cut-out keeps (white) and drops (black), for the editor
     wear_count: int = 0
     last_worn: date | None = None
     slot: str | None = (

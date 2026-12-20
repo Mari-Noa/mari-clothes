@@ -38,7 +38,10 @@ def make_versions(data: bytes) -> dict[str, bytes]:
 
 
 def photo_key(user_id: int, item_id: int, size: str) -> str:
-    return f"{user_id}/{item_id}-{size}.{'webp' if size == 'cutout' else 'jpg'}"
+    ext = {"cutout": "webp", "mask": "png"}.get(
+        size, "jpg"
+    )  # the mask says what to keep, for editing by hand
+    return f"{user_id}/{item_id}-{size}.{ext}"
 
 
 def old_cutout_key(user_id: int, item_id: int) -> str:

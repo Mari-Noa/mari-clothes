@@ -25,6 +25,7 @@ def to_out(item: Item, wears: tuple[int, date | None] = (0, None)) -> ItemOut:
         photo_url=photos.signed_url(item.id, "full") if ready else None,
         cutout_status=item.cutout_status,
         cutout_url=photos.signed_url(item.id, "cutout") if cutout else None,
+        mask_url=photos.signed_url(item.id, "mask") if cutout else None,
         wear_count=wears[0],
         last_worn=wears[1],
     )
@@ -38,7 +39,7 @@ class ClosetService:
         repo: ClosetRepository,
         storage: PhotoStorage,
         enqueue: Callable[[int], None],
-        enqueue_cutout: Callable[[int], None] = lambda _: None,
+        enqueue_cutout: Callable[..., None] = lambda *_: None,
     ):
         self.repo, self.storage, self.enqueue, self.enqueue_cutout = repo, storage, enqueue, enqueue_cutout
 
@@ -95,6 +96,18 @@ class ClosetService:
             item.cutout_status = "processing"
             self.repo.commit()
             self.enqueue_cutout(item.id)
+        return self.item_out(user_id, item_id)
+
+    def edit_cutout(self, user_id: int, item_id: int, strokes: list[dict]) -> ItemOut:
+        """Brush strokes painted by hand: the worker applies them to the cut-out's mask."""
+        item = self.item(user_id, item_id)
+        if item.photo_status != "ready":
+            raise AuthError(409, "This item has no photo yet")
+        if item.cutout_status == "processing":
+            raise AuthError(409, "The cut-out is still being made, try again in a moment")
+        item.cutout_status = "processing"
+        self.repo.commit()
+        self.enqueue_cutout(item.id, strokes)
         return self.item_out(user_id, item_id)
 
     def remove_cutout(self, user_id: int, item_id: int) -> ItemOut:
@@ -154,6 +167,7 @@ class ClosetService:
         for size in [*photos.SIZES, "cutout"]:
             self.storage.delete(photos.photo_key(user_id, item.id, size))
         self.storage.delete(photos.old_cutout_key(user_id, item.id))
+        self.storage.delete(photos.photo_key(user_id, item.id, "mask"))
         self.repo.delete(item)
         self.repo.commit()
 

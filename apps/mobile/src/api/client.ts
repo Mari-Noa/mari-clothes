@@ -29,6 +29,7 @@ export type Item = ItemFields & {
   photo_url: string | null;
   cutout_status: 'none' | 'processing' | 'ready' | 'failed';
   cutout_url: string | null;
+  mask_url?: string | null; // white = kept, black = removed; for the cut-out editor
   wear_count: number;
   last_worn: string | null; // YYYY-MM-DD
   slot?: Slot | null; // only on outfit pieces: where it goes in the outfit picture
@@ -161,6 +162,10 @@ export const cardPhoto = (item: Item) => item.cutout_url ?? item.thumb_url;
 
 export const removeBackground = (id: number) => authed<Item>(`/items/${id}/cutout`, 'POST');
 export const keepOriginalPhoto = (id: number) => authed<Item>(`/items/${id}/cutout`, 'DELETE');
+/** A brush dab from the cut-out editor: where on the photo (0-1), brush size (share of the width), erase or keep. */
+export type Stroke = { x: number; y: number; r: number; erase: boolean };
+export const editCutout = (id: number, strokes: Stroke[]) =>
+  authed<Item>(`/items/${id}/cutout/edits`, 'POST', { strokes });
 
 /** Today on the phone's own calendar (the server's clock may be in another time zone). */
 export function today() {
