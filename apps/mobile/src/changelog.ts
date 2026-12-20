@@ -6,6 +6,15 @@ export type Release = { version: string; date?: string; changes: string[] };
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.18',
+    date: '2026-12-20',
+    changes: [
+      'Smarter outfit ideas: one style per outfit (no gym tops with suit trousers), tonal looks, at most one accent colour',
+      'Ideas learn from the outfits you save and favourite',
+      'Smaller outfit cards, two on a phone',
+    ],
+  },
+  {
     version: '1.17',
     date: '2026-12-20',
     changes: ['“Cut out again by AI” in Edit: a fresh AI cut-out over an old or hand-brushed one'],

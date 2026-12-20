@@ -155,5 +155,5 @@ const styles = StyleSheet.create({
   rowName: { flex: 1, fontSize: 15 },
   check: { fontSize: 20, paddingHorizontal: 8 },
   days: { gap: 12, paddingVertical: 4 },
-  day: { width: 240 },
+  day: { width: 180 },
 });

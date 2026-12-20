@@ -77,7 +77,7 @@ export function OutfitsScreen() {
   }
 
   const c = theme.colors;
-  const cell = { width: `${100 / (width > 900 ? 3 : width > 560 ? 2 : 1)}%` as const };
+  const cell = { width: `${100 / (width > 900 ? 4 : width > 560 ? 3 : 2)}%` as const }; // small cards, two on a phone
 
   if (page === 'build')
     return <OutfitBuilder onCancel={() => setPage('ideas')} onSaved={() => (setPage('ideas'), loadSaved())} />;

@@ -215,5 +215,5 @@ const styles = StyleSheet.create({
   confirm: { gap: 8, padding: 16 },
   ideas: { gap: 12, marginTop: 12 },
   ideaRow: { gap: 12, paddingBottom: 12, paddingRight: 8 },
-  idea: { width: 260 },
+  idea: { width: 190 },
 });

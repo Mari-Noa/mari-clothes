@@ -30,6 +30,8 @@ EXTRAS = ["shoes", "coat", "bag", "jewelry"]
 NEUTRAL = {"black", "white", "grey", "beige", "navy", "brown", "silver", "gold"}
 WARM = {"red", "orange", "yellow", "pink", "brown", "gold", "beige"}
 COOL = {"blue", "navy", "green", "purple", "grey", "silver"}
+DRESSY = {"work", "party", "date", "formal"}  # none of these goes with gym clothes
+CLASH = -5  # a pair this bad (warm + cool brights, gym + dressy) only shows up when nothing else can
 # Which seasons' clothes suit a day that feels like this.
 FEEL_SEASONS = {
     "hot": ("summer",),
@@ -46,16 +48,31 @@ def season_of(day: date) -> str:
     return ("winter", "spring", "summer", "autumn")[(day.month % 12) // 3]
 
 
-def pair_score(a: list[str], b: list[str]) -> int:
-    """How well two items' colours go together, from -2 (clash) to 2 (always fine)."""
+def pair_score(a: list[str], b: list[str]) -> float:
+    """How well two items' colours go together, from -5 (clash) to 2 (the same colour, or both neutral)."""
     if not a or not b:
         return 1
-    if set(a) <= NEUTRAL or set(b) <= NEUTRAL or set(a) & set(b):
-        return 2
+    if set(a) & set(b) or (set(a) | set(b)) <= NEUTRAL - {"gold", "silver"}:
+        return 2  # tonal looks, like a brown jacket with a brown bag, rank highest
+    if {"gold", "silver"} <= set(a) | set(b) and (set(a) | set(b)) <= NEUTRAL:
+        return -1  # mixed metals
+    if set(a) <= NEUTRAL or set(b) <= NEUTRAL:
+        return 1.5
     if "multicolor" in a or "multicolor" in b:
-        return -2
+        return CLASH
     if (set(a) <= WARM and set(b) <= WARM) or (set(a) <= COOL and set(b) <= COOL):
         return 1
+    return CLASH
+
+
+def style_score(a: list[str], b: list[str]) -> float:
+    """Do two items belong to the same kind of day? Untagged items go with anything."""
+    if not a or not b:
+        return 0
+    if set(a) & set(b):
+        return 1
+    if ("sport" in a and DRESSY & set(b)) or ("sport" in b and DRESSY & set(a)):
+        return CLASH
     return -1
 
 
@@ -66,6 +83,7 @@ class Request:
     locked: Item | None = None  # "what goes with this?": this item is in every outfit
     count: int = 3
     weather: Weather | None = None  # today's weather picks the seasons and whether a coat is needed
+    liked: dict[frozenset[int], float] = field(default_factory=dict)  # pairs from saved outfits: a boost
 
     def __post_init__(self):
         if self.weather:
@@ -115,33 +133,52 @@ def suggest(
             combos += itertools.product(*(by_slot[slot] for slot in core))
     rng.shuffle(combos)
 
+    def pair(a: Item, b: Item) -> float:
+        colour, style = pair_score(a.colors, b.colors), style_score(a.tags, b.tags)
+        if CLASH in (colour, style):
+            return CLASH
+        return colour + style + request.liked.get(frozenset((a.id, b.id)), 0)
+
     best: dict[frozenset[int], Suggestion] = {}
     for core_items in combos[:MAX_TRIES]:
         outfit = list(core_items)
         for slot in EXTRAS:
             if slot == "coat" and not request.wants_coat and locked_slot != "coat":
                 continue
-            options = by_slot.get(slot, [])
-            if options:  # the extra that goes best with what's already picked, a little randomly
+            # Only extras that clash with nothing picked: no shoes beats gym shoes with suit trousers.
+            options = [x for x in by_slot.get(slot, []) if all(pair(x, o) > CLASH for o in outfit)]
+            if options:  # the extra that goes best with what's already picked
                 outfit.append(
-                    max(
-                        options,
-                        key=lambda x: sum(pair_score(x.colors, o.colors) for o in outfit) + rng.random(),
-                    )
+                    max(options, key=lambda x: sum(pair(x, o) for o in outfit) + rng.random() * 0.3)
                 )
         if locked_slot and request.locked not in outfit:
             continue
-        pairs = [pair_score(a.colors, b.colors) for a, b in itertools.combinations(outfit, 2)]
-        if min(pairs, default=2) < 0 and rng.random() < 0.8:
-            continue  # mostly skip clashing colours, but now and then a bold idea is fun
-        score = sum(pairs) / max(len(pairs), 1) + rng.random() * 0.8
+        score = outfit_score(outfit, [pair(a, b) for a, b in itertools.combinations(outfit, 2)])
+        score += rng.random() * 0.3  # a little variety for Shuffle, never enough to beat a better match
         key = frozenset(i.id for i in outfit)
         if key not in best or best[key].score < score:
-            best[key] = Suggestion(outfit, score, reasons_for(outfit, request))
-    return sorted(best.values(), key=lambda s: s.score, reverse=True)[: request.count]
+            liked = any(
+                frozenset((a.id, b.id)) in request.liked for a, b in itertools.combinations(outfit, 2)
+            )
+            best[key] = Suggestion(outfit, score, reasons_for(outfit, request, liked))
+    ranked = sorted(best.values(), key=lambda s: s.score, reverse=True)
+    good = [s for s in ranked if s.score > CLASH + 1]
+    return (good or ranked)[: request.count]  # a clashing idea only when the closet can't make a good one
 
 
-def reasons_for(outfit: list[Item], request: Request) -> list[str]:
+def outfit_score(outfit: list[Item], pairs: list[float]) -> float:
+    """The average pair, plus the whole-outfit colour rules stylists use. A clash sinks it to the bottom."""
+    brights = {c for item in outfit for c in item.colors} - NEUTRAL
+    if (
+        min(pairs, default=2) <= CLASH
+        or len(brights) > 2
+        or (len(brights) == 2 and not (brights <= WARM or brights <= COOL))
+    ):
+        return CLASH  # still listed when it's all the closet can make, but after every good idea
+    return sum(pairs) / max(len(pairs), 1) + (0.5 if len(brights) == 1 else 0)  # one accent colour looks best
+
+
+def reasons_for(outfit: list[Item], request: Request, liked: bool = False) -> list[str]:
     colors = {c for item in outfit for c in item.colors}
     reasons = []
     if w := request.weather:
@@ -149,7 +186,11 @@ def reasons_for(outfit: list[Item], request: Request) -> list[str]:
         reasons.append(f"For {round(w.high)}° and {w.sky} in {w.city}{rain}")
     if request.locked:
         reasons.append(f"Built around your {request.locked.name}")
-    if colors and colors <= NEUTRAL:
+    # Three or more pieces in one colour, like the brown leather looks; a bright colour wins over a neutral.
+    tonal = sorted((c for c in colors if sum(c in i.colors for i in outfit) >= 3), key=lambda c: c in NEUTRAL)
+    if tonal:
+        reasons.append(f"A tonal {tonal[0]} look")
+    elif colors and colors <= NEUTRAL:
         reasons.append("All neutrals, easy to wear")
     elif colors - NEUTRAL and len(colors - NEUTRAL) == 1:
         reasons.append(f"One pop of {next(iter(colors - NEUTRAL))} on a calm base")
@@ -159,6 +200,11 @@ def reasons_for(outfit: list[Item], request: Request) -> list[str]:
         reasons.append("Cool colours that go together")
     else:
         reasons.append("A bold colour mix")
+    tags = [set(i.tags) for i in outfit if i.tags]
     if request.tag:
         reasons.append(f"Good for {request.tag}")
+    elif len(tags) >= 2 and (shared := set.intersection(*tags)):
+        reasons.append(f"All {min(shared)} pieces")
+    if liked:
+        reasons.append("Like outfits you saved")
     return reasons

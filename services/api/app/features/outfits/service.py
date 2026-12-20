@@ -1,3 +1,4 @@
+import itertools
 import random
 from collections.abc import Callable
 from datetime import date, timedelta
@@ -55,6 +56,15 @@ class OutfitService:
             if names.get(i.section_id) in suggest.SLOTS
         }
 
+    def _liked(self, user_id: int) -> dict[frozenset[int], float]:
+        """Pairs of items from saved outfits (a favourite counts double), so ideas lean towards your taste."""
+        liked: dict[frozenset[int], float] = {}
+        for outfit in self.repo.outfits(user_id):
+            for a, b in itertools.combinations(set(outfit.item_ids), 2):
+                key = frozenset((a, b))
+                liked[key] = min(liked.get(key, 0) + (1 if outfit.favorite else 0.5), 2)
+        return liked
+
     def _ideas(
         self, items: list[Item], slot_of: dict[int, str], request: suggest.Request
     ) -> list[SuggestionOut]:
@@ -66,7 +76,12 @@ class OutfitService:
     def today_ideas(self, user: User, count: int) -> TodayOut:
         """Outfits for today's weather in the user's city, or for the season when there's no forecast."""
         forecast = self.forecast(user.city) if user.city else None
-        request = suggest.Request(seasons=(suggest.season_of(self.today),), weather=forecast, count=count)
+        request = suggest.Request(
+            seasons=(suggest.season_of(self.today),),
+            weather=forecast,
+            count=count,
+            liked=self._liked(user.id),
+        )
         SUGGESTIONS.labels(kind="weather").inc()
         return TodayOut(
             weather=WeatherOut(**vars(forecast), feel=forecast.feel) if forecast else None,
@@ -84,11 +99,11 @@ class OutfitService:
         items, slot_of = self._closet(user_id)
         forecast = self.trip_forecast(city, start, end) or {}
         SUGGESTIONS.labels(kind="trip").inc()
-        days, packed = [], {}
+        days, packed, liked = [], {}, self._liked(user_id)
         for n in range((end - start).days + 1):
             day = start + timedelta(days=n)
             w = forecast.get(day)
-            request = suggest.Request(seasons=(suggest.season_of(day),), weather=w, count=3)
+            request = suggest.Request(seasons=(suggest.season_of(day),), weather=w, count=3, liked=liked)
             ideas = suggest.suggest(items, slot_of, request, self.rng)
             outfit = max(ideas, key=lambda s: sum(i.id in packed for i in s.items), default=None)
             outfit_items = outfit.items if outfit else []
@@ -114,7 +129,11 @@ class OutfitService:
                 422, "Outfits are built from tops, bottoms, dresses, shoes, coats, bags and jewelry"
             )
         request = suggest.Request(
-            tag=tag, seasons=(suggest.season_of(self.today),), locked=locked, count=count
+            tag=tag,
+            seasons=(suggest.season_of(self.today),),
+            locked=locked,
+            count=count,
+            liked=self._liked(user_id),
         )
         SUGGESTIONS.labels(kind="item" if locked else "occasion" if tag else "general").inc()
         return self._ideas(items, slot_of, request)

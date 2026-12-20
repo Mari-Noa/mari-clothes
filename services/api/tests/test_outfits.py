@@ -12,11 +12,17 @@ TOPS, BOTTOMS, DRESSES, COATS, SHOES = 1, 2, 3, 4, 5  # built-in section ids, in
 
 
 def test_colour_rules():
-    assert suggest.pair_score(["black"], ["red"]) == 2  # a neutral goes with anything
+    assert suggest.pair_score(["brown"], ["brown"]) == 2  # tonal: the same colour
+    assert suggest.pair_score(["black"], ["beige"]) == 2  # two neutrals
+    assert suggest.pair_score(["black"], ["red"]) == 1.5  # a neutral goes with anything
     assert suggest.pair_score(["red"], ["pink"]) == 1  # both warm
-    assert suggest.pair_score(["red"], ["green"]) == -1
-    assert suggest.pair_score(["multicolor"], ["green"]) == -2
+    assert suggest.pair_score(["red"], ["green"]) == suggest.CLASH
+    assert suggest.pair_score(["multicolor"], ["green"]) == suggest.CLASH
+    assert suggest.pair_score(["gold"], ["silver"]) == -1  # mixed metals
     assert suggest.pair_score([], ["green"]) == 1  # no colours given: neutral-ish
+    assert suggest.style_score(["work"], ["work", "everyday"]) == 1
+    assert suggest.style_score(["sport"], ["party"]) == suggest.CLASH
+    assert suggest.style_score([], ["sport"]) == 0
     assert (
         suggest.season_of(date(2026, 12, 19)) == "winter" and suggest.season_of(date(2026, 7, 1)) == "summer"
     )
@@ -33,6 +39,43 @@ def test_engine_never_mixes_a_dress_with_a_locked_top():
     results = suggest.suggest(items, slot_of, request, random.Random(1))
     assert [[i.id for i in s.items] for s in results] == [[1, 2]]
     assert results[0].reason.startswith("Built around")
+
+
+def test_ideas_keep_one_style_and_one_colour_story():
+    items = [
+        Item(id=1, name="Blazer top", colors=["white"], tags=["work"], seasons=[]),
+        Item(id=2, name="Gym top", colors=["green"], tags=["sport"], seasons=[]),
+        Item(id=3, name="Suit trousers", colors=["black"], tags=["work"], seasons=[]),
+        Item(id=4, name="Running shoes", colors=["green"], tags=["sport"], seasons=[]),
+        Item(id=5, name="Loafers", colors=["black"], tags=["work"], seasons=[]),
+        Item(id=6, name="Red bag", colors=["red"], tags=[], seasons=[]),
+    ]
+    slots = {1: "top", 2: "top", 3: "bottom", 4: "shoes", 5: "shoes", 6: "bag"}
+    best = suggest.suggest(items, slots, suggest.Request(count=5), random.Random(1))
+    assert {i.name for i in best[0].items} == {"Blazer top", "Suit trousers", "Loafers", "Red bag"}
+    assert "All work pieces" in best[0].reason and "One pop of red" in best[0].reason
+    assert all(
+        s.score > suggest.CLASH + 1 for s in best
+    )  # no gym top with suit trousers while better ideas exist
+    clash_only = suggest.suggest([items[1], items[2]], slots, suggest.Request(), random.Random(1))
+    assert len(clash_only) == 1  # but a closet that can only clash still gets an idea
+
+    # The only shoes are gym shoes: a work outfit goes without, instead of wearing them.
+    no_loafers = [i for i in items if i.id != 5]
+    work = suggest.suggest(no_loafers, slots, suggest.Request(), random.Random(1))
+    assert {i.name for i in work[0].items} == {"Blazer top", "Suit trousers", "Red bag"}
+
+    # Saving an outfit teaches it: the pieces you saved together win a close call.
+    tees = [
+        Item(id=1, colors=["white"], tags=[], seasons=[]),
+        Item(id=2, colors=["white"], tags=[], seasons=[]),
+    ]
+    pants = Item(id=3, colors=["black"], tags=[], seasons=[])
+    liked = {frozenset((2, 3)): 2}
+    picks = suggest.suggest(
+        [*tees, pants], {1: "top", 2: "top", 3: "bottom"}, suggest.Request(liked=liked), random.Random(1)
+    )
+    assert [i.id for i in picks[0].items] == [2, 3] and "Like outfits you saved" in picks[0].reason
 
 
 def test_suggestions(client):

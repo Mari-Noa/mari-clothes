@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
   weather: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
   sky: { fontSize: 34 },
   weatherText: { flex: 1, gap: 2 },
-  todayOutfit: { width: '100%', maxWidth: 240 },
+  todayOutfit: { width: '100%', maxWidth: 190 },
   weatherTitle: { fontWeight: '700', fontSize: 16 },
   screen: { gap: 24, paddingBottom: 32 },
   grow: { flex: 1, gap: 2 },
