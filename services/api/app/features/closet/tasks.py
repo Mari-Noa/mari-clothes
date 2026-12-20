@@ -2,7 +2,7 @@ import logging
 import os
 
 from app import settings
-from app.features.closet import cutout, photos
+from app.features.closet import colors, cutout, photos
 from app.features.closet.models import Item
 from app.infra import db
 from app.infra.storage import get_storage
@@ -27,6 +27,10 @@ def process_photo(item_id: int) -> None:
             item.photo_status, item.photo_bytes = "ready", sum(len(v) for v in versions.values())
             if item.cutout_status == "wanted":
                 item.cutout_status = "processing" if os.path.exists(settings.CUTOUT_MODEL) else "none"
+            if (
+                item.cutout_status != "processing"
+            ):  # with a cut-out coming, the colours are read from it instead
+                auto_tag(item, versions["full"])
         except Exception:
             log.exception("photo for item %s could not be processed", item_id)
             item.photo_status = "failed"
@@ -50,8 +54,19 @@ def make_cutout(item_id: int) -> None:
             png = cutout.cut_out(storage.load(photos.photo_key(item.user_id, item.id, "full")))
             if png:
                 storage.save(photos.photo_key(item.user_id, item.id, "cutout"), png)
+            auto_tag(item, png or storage.load(photos.photo_key(item.user_id, item.id, "full")))
             item.cutout_status = "ready" if png else "failed"
         except Exception:
             log.exception("cut-out for item %s failed", item_id)
             item.cutout_status = "failed"
         session.commit()
+
+
+def auto_tag(item: Item, image: bytes) -> None:
+    """Fill in the colours from the photo, only when the owner left them empty. Never fails the photo job."""
+    if item.colors:
+        return
+    try:
+        item.colors = colors.colors_of(image)
+    except Exception:
+        log.exception("colours for item %s could not be read", item.id)

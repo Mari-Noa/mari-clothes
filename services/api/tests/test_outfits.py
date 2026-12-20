@@ -82,6 +82,7 @@ def test_saved_outfits(client):
 
     outfit = client.post("/outfits", headers=noa, json={"item_ids": [tee["id"], jeans["id"]]}).json()
     assert outfit["name"] == "My outfit" and [i["name"] for i in outfit["items"]] == ["Tee", "Jeans"]
+    assert [i["slot"] for i in outfit["items"]] == ["top", "bottom"]  # where each piece goes in the picture
     patched = client.patch(f"/outfits/{outfit['id']}", headers=noa, json={"name": "Friday", "favorite": True})
     assert patched.json()["favorite"] is True and patched.json()["name"] == "Friday"
 

@@ -31,7 +31,9 @@ export type Item = ItemFields & {
   cutout_url: string | null;
   wear_count: number;
   last_worn: string | null; // YYYY-MM-DD
+  slot?: Slot | null; // only on outfit pieces: where it goes in the outfit picture
 };
+export type Slot = 'top' | 'bottom' | 'dress' | 'shoes' | 'coat' | 'bag' | 'jewelry';
 export type ItemFilters = { section_id?: number; q?: string; color?: string; season?: string; tag?: string };
 /** A photo ready to upload: a File/Blob on the web, a local file on phones. */
 export type Photo = { uri: string; blob?: Blob };

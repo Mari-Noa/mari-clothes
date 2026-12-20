@@ -3,6 +3,7 @@ from collections.abc import Callable
 from datetime import date
 
 from app.features.closet.models import Item
+from app.features.closet.schemas import ItemOut
 from app.features.closet.service import to_out
 from app.features.outfits import suggest
 from app.features.outfits.models import Outfit
@@ -12,6 +13,11 @@ from app.features.users.models import User
 from app.features.users.service import AuthError
 from app.infra import weather
 from app.infra.metrics import SUGGESTIONS
+
+
+def slotted(item: Item, slot_of: dict[int, str]) -> ItemOut:
+    """The item as the app sees it, plus where it goes in the outfit picture."""
+    return to_out(item).model_copy(update={"slot": slot_of.get(item.id)})
 
 
 class OutfitService:
@@ -41,7 +47,7 @@ class OutfitService:
         self, items: list[Item], slot_of: dict[int, str], request: suggest.Request
     ) -> list[SuggestionOut]:
         return [
-            SuggestionOut(items=[to_out(i) for i in s.items], reason=s.reason)
+            SuggestionOut(items=[slotted(i, slot_of) for i in s.items], reason=s.reason)
             for s in suggest.suggest(items, slot_of, request, self.rng)
         ]
 
@@ -72,26 +78,28 @@ class OutfitService:
         SUGGESTIONS.labels(kind="item" if locked else "occasion" if tag else "general").inc()
         return self._ideas(items, slot_of, request)
 
-    def _out(self, outfit: Outfit, items: dict[int, Item]) -> OutfitOut:
+    def _out(self, outfit: Outfit, items: dict[int, Item], slot_of: dict[int, str]) -> OutfitOut:
         return OutfitOut(
             id=outfit.id,
             name=outfit.name,
             favorite=outfit.favorite,
-            items=[to_out(items[i]) for i in outfit.item_ids if i in items],
+            items=[slotted(items[i], slot_of) for i in outfit.item_ids if i in items],
         )
 
     def outfits(self, user_id: int) -> list[OutfitOut]:
-        items = {i.id: i for i in self.repo.items(user_id)}
-        return [self._out(o, items) for o in self.repo.outfits(user_id)]
+        items, slot_of = self._closet(user_id)
+        by_id = {i.id: i for i in items}
+        return [self._out(o, by_id, slot_of) for o in self.repo.outfits(user_id)]
 
     def add(self, user_id: int, data: OutfitIn) -> OutfitOut:
-        items = {i.id: i for i in self.repo.items(user_id)}
+        closet, slot_of = self._closet(user_id)
+        items = {i.id: i for i in closet}
         if any(i not in items for i in data.item_ids):
             raise AuthError(404, "Item not found")
         outfit = Outfit(user_id=user_id, name=data.name.strip(), item_ids=list(dict.fromkeys(data.item_ids)))
         self.repo.add(outfit)
         self.repo.commit()
-        return self._out(outfit, items)
+        return self._out(outfit, items, slot_of)
 
     def update(self, user_id: int, outfit_id: int, data: OutfitPatch) -> OutfitOut:
         outfit = self.repo.outfit(user_id, outfit_id)
@@ -102,7 +110,8 @@ class OutfitService:
         if data.favorite is not None:
             outfit.favorite = data.favorite
         self.repo.commit()
-        return self._out(outfit, {i.id: i for i in self.repo.items(user_id)})
+        closet, slot_of = self._closet(user_id)
+        return self._out(outfit, {i.id: i for i in closet}, slot_of)
 
     def delete(self, user_id: int, outfit_id: int) -> None:
         outfit = self.repo.outfit(user_id, outfit_id)

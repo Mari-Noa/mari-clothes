@@ -1,12 +1,18 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { type Item } from '../../api/client';
+import { type Item, type Slot } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Kicker, Text } from '../../ui';
 import { ItemPhoto } from '../closet/ItemPhoto';
 
-/** An outfit as a little mood board: the first piece big, the rest stacked beside it. */
+// Where each piece goes, like a flat-lay mood board: extras down the left, the main pieces down the right.
+// The number is how much of its column's height the piece gets.
+const LEFT: Partial<Record<Slot, number>> = { coat: 3, bag: 2.4, shoes: 1.6, jewelry: 1 };
+const RIGHT: Partial<Record<Slot, number>> = { top: 2, dress: 5, bottom: 3 };
+const ORDER: Slot[] = ['coat', 'top', 'dress', 'bag', 'bottom', 'jewelry', 'shoes'];
+
+/** An outfit as a collage: cut-outs floating on a plain background, each piece in its usual spot. */
 export function OutfitCard({
   items,
   title,
@@ -20,12 +26,28 @@ export function OutfitCard({
 }) {
   const { theme } = useTheme();
   const c = theme.colors;
-  const [first, ...rest] = items;
-  const tile = (item: Item, i: number, style: object) => (
-    <View key={item.id} style={[style, { backgroundColor: c.tiles[i % c.tiles.length] }]}>
-      {item.thumb_url ? <ItemPhoto item={item} /> : <Kicker style={styles.noPhoto}>{item.name}</Kicker>}
-    </View>
-  );
+  const sorted = [...items].sort((a, b) => ORDER.indexOf(a.slot ?? 'jewelry') - ORDER.indexOf(b.slot ?? 'jewelry'));
+  const left: Item[] = [];
+  const right: Item[] = [];
+  for (const item of sorted) {
+    if (item.slot && item.slot in LEFT) left.push(item);
+    else if (item.slot && item.slot in RIGHT) right.push(item);
+    else (left.length <= right.length ? left : right).push(item); // a piece with no known spot fills the gap
+  }
+  const piece = (item: Item, i: number) => {
+    const weight = LEFT[item.slot as Slot] ?? RIGHT[item.slot as Slot] ?? 2;
+    return (
+      <View key={item.id} style={[styles.piece, { flex: weight }]}>
+        {item.cutout_url ? (
+          <ItemPhoto item={item} />
+        ) : (
+          <View style={[styles.tile, { backgroundColor: c.tiles[i % c.tiles.length] }]}>
+            {item.thumb_url ? <ItemPhoto item={item} /> : <Kicker style={styles.noPhoto}>{item.name}</Kicker>}
+          </View>
+        )}
+      </View>
+    );
+  };
 
   return (
     <View
@@ -33,10 +55,8 @@ export function OutfitCard({
       accessibilityLabel={`${title}: ${items.map((i) => i.name).join(', ')}`}
     >
       <View style={styles.board}>
-        {first && tile(first, 0, styles.big)}
-        {rest.length > 0 && (
-          <View style={styles.stack}>{rest.slice(0, 3).map((item, i) => tile(item, i + 1, styles.small))}</View>
-        )}
+        {left.length > 0 && <View style={styles.column}>{left.map(piece)}</View>}
+        {right.length > 0 && <View style={[styles.column, styles.main]}>{right.map((x, i) => piece(x, i + 3))}</View>}
       </View>
       <View style={styles.text}>
         <Text style={styles.title}>{title}</Text>
@@ -52,10 +72,11 @@ export function OutfitCard({
 
 const styles = StyleSheet.create({
   card: { overflow: 'hidden', boxShadow: '0px 4px 16px rgba(40, 30, 30, 0.07)' },
-  board: { flexDirection: 'row', gap: 4, padding: 4, aspectRatio: 4 / 3 },
-  big: { flex: 2, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  stack: { flex: 1, gap: 4 },
-  small: { flex: 1, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  board: { flexDirection: 'row', gap: 6, padding: 10, aspectRatio: 4 / 5 },
+  column: { flex: 1, gap: 6 },
+  main: { flex: 1.15 },
+  piece: { minHeight: 0 },
+  tile: { flex: 1, margin: '6%', borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   noPhoto: { textAlign: 'center', padding: 6 },
   text: { paddingHorizontal: 14, paddingTop: 10, gap: 3 },
   title: { fontSize: 15, fontWeight: '600' },

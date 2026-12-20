@@ -66,3 +66,6 @@ class ItemOut(BaseModel):
     cutout_url: str | None = None
     wear_count: int = 0
     last_worn: date | None = None
+    slot: str | None = (
+        None  # in outfits only: top, bottom, dress, shoes, coat, bag or jewelry, for the layout
+    )

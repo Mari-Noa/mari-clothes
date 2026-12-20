@@ -161,6 +161,11 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
 
         {step(4, 'Details')}
         <Kicker>Colours</Kicker>
+        {photo && fields.colors.length === 0 && (
+          <Text style={[styles.cutoutNote, { color: c.muted }]}>
+            Leave empty and the colours are read from the photo.
+          </Text>
+        )}
         <ChipRow wrap>
           {options.colors.map((col) => (
             <Chip

@@ -207,3 +207,32 @@ def test_wear_tracking(client):
 
     other = auth(signup(client, email="other@example.com").json())
     assert client.post(f"/items/{item['id']}/wears", headers=other).status_code == 404
+
+
+def test_colours_are_tagged_from_the_photo_when_left_empty(client):
+    headers = auth(signup(client).json())
+    item = add_item(client, headers, photo(), colors=[]).json()  # the test photo is plain navy
+    assert client.get(f"/items/{item['id']}", headers=headers).json()["colors"] == ["navy"]
+    item = add_item(client, headers, photo(), colors=["red"]).json()  # the owner's choice always wins
+    assert client.get(f"/items/{item['id']}", headers=headers).json()["colors"] == ["red"]
+
+
+def test_colour_words_for_real_clothes():
+    from app.features.closet.colors import colors_of
+
+    def png(*bands):  # a see-through picture with stripes of colour in the middle
+        img = Image.new("RGBA", (100, 100), (255, 0, 255, 0))
+        for i, rgb in enumerate(bands):
+            ImageDraw.Draw(img).rectangle((20, 20 + i * 60 // len(bands), 80, 20 + (i + 1) * 60 // len(bands)),
+                                          fill=(*rgb, 255))  # fmt: skip
+        out = BytesIO()
+        img.save(out, "PNG")
+        return out.getvalue()
+
+    assert colors_of(png((88, 104, 128))) == ["blue"]  # faded denim
+    assert colors_of(png((92, 96, 60))) == ["green"]  # an olive tank top
+    assert colors_of(png((74, 50, 36))) == ["brown"]  # a leather bag
+    assert colors_of(png((20, 20, 22))) == ["black"]
+    assert colors_of(png((235, 235, 232))) == ["white"]
+    assert colors_of(png((215, 195, 160))) == ["beige"]
+    assert set(colors_of(png((190, 30, 40), (245, 245, 245)))) == {"red", "white"}  # striped
