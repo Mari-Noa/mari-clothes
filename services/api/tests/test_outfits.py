@@ -216,7 +216,7 @@ def test_built_outfits_keep_their_layout(client):
     headers = auth(signup(client).json())
     tee = add_item(client, headers, name="Tee", section_id=TOPS).json()
     jeans = add_item(client, headers, name="Jeans", section_id=BOTTOMS).json()
-    layout = {str(tee["id"]): [0.1, 0.05, 0.5], str(jeans["id"]): [0.3, 0.4, 0.6]}
+    layout = {str(tee["id"]): [0.1, 0.05, 0.5], str(jeans["id"]): [0.3, 0.4, 0.6, -30.0]}  # jeans turned
     outfit = client.post(
         "/outfits", headers=headers, json={"item_ids": [tee["id"], jeans["id"]], "layout": layout}
     )
@@ -228,6 +228,11 @@ def test_built_outfits_keep_their_layout(client):
         client.post(
             "/outfits", headers=headers, json={"item_ids": [tee["id"]], "layout": off_board}
         ).status_code
+        == 422
+    )
+    spun = {str(tee["id"]): [0, 0, 0.5, 400]}
+    assert (
+        client.post("/outfits", headers=headers, json={"item_ids": [tee["id"]], "layout": spun}).status_code
         == 422
     )
     stranger = {"999": [0, 0, 0.5]}

@@ -6,6 +6,14 @@ export type Release = { version: string; date?: string; changes: string[] };
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.16',
+    date: '2026-12-20',
+    changes: [
+      'Outfit cards look like a flat-lay: pieces overlap and lie at a slight angle',
+      'Turn pieces in Build your own with ↺ and ↻',
+    ],
+  },
+  {
     version: '1.15',
     date: '2026-12-20',
     changes: ['Fix: your hand cut-out now shows after you save, instead of the old one'],

@@ -7,17 +7,17 @@ import { Button, Display, Field, Kicker, Text, useToast } from '../../ui';
 import { ItemPhoto } from '../closet/ItemPhoto';
 import { BOARD_RATIO } from './OutfitCard';
 
-// Where a new piece lands, by its section, so the board starts out looking like the outfit collage.
+// Where a new piece lands, by its section, so the board starts out overlapping like the outfit collage.
 // shortcut: the same section → slot names as the server's suggest.SLOTS; send a slot with each item if they drift.
 const START: Record<string, Spot> = {
-  'Coats and jackets': [0.03, 0.02, 0.44],
-  Tops: [0.53, 0.02, 0.44],
-  Dresses: [0.5, 0.02, 0.48],
-  Bags: [0.06, 0.4, 0.36],
-  Bottoms: [0.5, 0.36, 0.48],
-  Shoes: [0.06, 0.7, 0.36],
-  Jewelry: [0.34, 0.44, 0.2],
-  Accessories: [0.34, 0.44, 0.2],
+  'Coats and jackets': [0.0, 0.03, 0.48, -6],
+  Tops: [0.28, 0.02, 0.42],
+  Dresses: [0.24, 0.02, 0.52],
+  Bags: [0.62, 0.42, 0.36, 7],
+  Bottoms: [0.27, 0.3, 0.46],
+  Shoes: [0.64, 0.72, 0.32, -8],
+  Jewelry: [0.7, 0.05, 0.24],
+  Accessories: [0.7, 0.05, 0.24],
 };
 const MIN_SIZE = 0.15;
 const MAX_SIZE = 0.9;
@@ -55,9 +55,14 @@ export function OutfitBuilder({ onSaved, onCancel }: { onSaved: () => void; onCa
   const move = (id: number, spot: Spot) => setLayout((l) => ({ ...l, [id]: spot }));
   const resize = (by: number) => {
     if (selected === null) return;
-    const [x, y, size] = layout[selected];
+    const [x, y, size, turn] = layout[selected];
     const next = clamp(size + by, MIN_SIZE, MAX_SIZE);
-    move(selected, [clamp(x, 0, 1 - next), clamp(y, 0, 1 - next * BOARD_RATIO), next]);
+    move(selected, [clamp(x, 0, 1 - next), clamp(y, 0, 1 - next * BOARD_RATIO), next, turn]);
+  };
+  const rotate = (by: number) => {
+    if (selected === null) return;
+    const [x, y, size, turn = 0] = layout[selected];
+    move(selected, [x, y, size, ((turn + by + 540) % 360) - 180]); // kept between -180 and 180 degrees
   };
   const toFront = () => {
     if (selected === null) return;
@@ -80,7 +85,9 @@ export function OutfitBuilder({ onSaved, onCancel }: { onSaved: () => void; onCa
     <ScrollView contentContainerStyle={styles.screen} scrollEnabled={!dragging} showsVerticalScrollIndicator={false}>
       <Button quiet title="← Outfits" onPress={onCancel} />
       <Display size={32}>Build an outfit</Display>
-      <Text style={{ color: c.muted }}>Tap pieces below to add them, then drag them where you like.</Text>
+      <Text style={{ color: c.muted }}>
+        Tap pieces below to add them, then drag them where you like. Pieces can overlap and turn.
+      </Text>
 
       <View
         style={[styles.board, { backgroundColor: c.surface, borderRadius: theme.radius }]}
@@ -110,6 +117,8 @@ export function OutfitBuilder({ onSaved, onCancel }: { onSaved: () => void; onCa
         <View style={styles.tools}>
           <Button kind="soft" title="− Smaller" onPress={() => resize(-0.06)} />
           <Button kind="soft" title="+ Bigger" onPress={() => resize(0.06)} />
+          <Button kind="soft" title="↺ Turn" onPress={() => rotate(-15)} />
+          <Button kind="soft" title="↻ Turn" onPress={() => rotate(15)} />
           <Button kind="soft" title="To front" onPress={toFront} />
           <Button kind="quiet" title="Remove" onPress={() => toggle(items.find((i) => i.id === selected)!)} />
         </View>
@@ -178,12 +187,13 @@ function Piece({
       },
       onPanResponderMove: (_, g) => {
         const { width: w } = latest.current;
-        const [x, y, size] = start.current;
+        const [x, y, size, turn] = start.current;
         const height = w / BOARD_RATIO;
         latest.current.onMove([
           clamp(x + g.dx / w, 0, 1 - size),
           clamp(y + g.dy / height, 0, 1 - (size * w) / height),
           size,
+          turn,
         ]);
       },
       onPanResponderRelease: () => latest.current.onDragging(false),
@@ -191,7 +201,7 @@ function Piece({
     }),
   ).current;
 
-  const [x, y, size] = spot;
+  const [x, y, size, turn = 0] = spot;
   const height = width / BOARD_RATIO;
   return (
     <View
@@ -199,7 +209,13 @@ function Piece({
       accessibilityLabel={item.name}
       style={[
         styles.piece,
-        { left: x * width, top: y * height, width: size * width, height: size * width },
+        {
+          left: x * width,
+          top: y * height,
+          width: size * width,
+          height: size * width,
+          transform: [{ rotate: `${turn}deg` }],
+        },
         selected && { borderColor: ring },
       ]}
     >

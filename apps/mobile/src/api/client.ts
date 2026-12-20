@@ -147,8 +147,8 @@ export function addItem(fields: ItemFields, photo: Photo | null, removeBackgroun
 }
 
 export type Suggestion = { items: Item[]; reason: string };
-/** Where a piece sits on a hand-built outfit: x, y and width, as parts (0-1) of the board. */
-export type Spot = [number, number, number];
+/** Where a piece sits on a hand-built outfit: x, y and width, as parts (0-1) of the board, and how far it's turned. */
+export type Spot = [number, number, number, number?];
 export type Layout = Record<string, Spot>; // by item id
 export type Outfit = { id: number; name: string; favorite: boolean; items: Item[]; layout?: Layout | null };
 

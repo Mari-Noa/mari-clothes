@@ -6,11 +6,25 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Kicker, Text } from '../../ui';
 import { ItemPhoto } from '../closet/ItemPhoto';
 
-// Where each piece goes, like a flat-lay mood board: extras down the left, the main pieces down the right.
-// The number is how much of its column's height the piece gets.
-const LEFT: Partial<Record<Slot, number>> = { coat: 3, bag: 2.4, shoes: 1.6, jewelry: 1 };
-const RIGHT: Partial<Record<Slot, number>> = { top: 2, dress: 5, bottom: 3 };
-const ORDER: Slot[] = ['coat', 'top', 'dress', 'bag', 'bottom', 'jewelry', 'shoes'];
+// Where each piece goes on a flat-lay mood board: left, top, width, height (parts of the board) and a slight
+// turn in degrees. The boxes overlap on purpose, like clothes laid out on the floor.
+type Box = [number, number, number, number, number];
+const SPOTS: Partial<Record<Slot, Box>> = {
+  coat: [0.0, 0.03, 0.5, 0.42, -6],
+  top: [0.28, 0.02, 0.44, 0.32, 0],
+  dress: [0.24, 0.02, 0.52, 0.66, 0],
+  bottom: [0.27, 0.29, 0.46, 0.68, 0],
+  bag: [0.63, 0.4, 0.36, 0.28, 7],
+  shoes: [0.64, 0.71, 0.34, 0.26, -8],
+  jewelry: [0.7, 0.05, 0.26, 0.22, 0],
+};
+const SPARE: Box[] = [
+  [0.02, 0.5, 0.3, 0.24, -4],
+  [0.02, 0.74, 0.3, 0.24, 5],
+  [0.7, 0.24, 0.26, 0.2, 4],
+];
+// Drawn back to front: the coat lies under everything, small things sit on top.
+const ORDER: Slot[] = ['coat', 'bag', 'bottom', 'dress', 'top', 'shoes', 'jewelry'];
 
 /** An outfit as a collage: cut-outs floating on a plain background, each piece in its usual spot. */
 export const BOARD_RATIO = 4 / 5; // width / height, shared with the outfit builder
@@ -31,27 +45,22 @@ export function OutfitCard({
   const { theme } = useTheme();
   const c = theme.colors;
   const sorted = [...items].sort((a, b) => ORDER.indexOf(a.slot ?? 'jewelry') - ORDER.indexOf(b.slot ?? 'jewelry'));
-  const left: Item[] = [];
-  const right: Item[] = [];
-  for (const item of sorted) {
-    if (item.slot && item.slot in LEFT) left.push(item);
-    else if (item.slot && item.slot in RIGHT) right.push(item);
-    else (left.length <= right.length ? left : right).push(item); // a piece with no known spot fills the gap
-  }
-  const piece = (item: Item, i: number) => {
-    const weight = LEFT[item.slot as Slot] ?? RIGHT[item.slot as Slot] ?? 2;
-    return (
-      <View key={item.id} style={[styles.piece, { flex: weight }]}>
-        {item.cutout_url ? (
-          <ItemPhoto item={item} />
-        ) : (
-          <View style={[styles.tile, { backgroundColor: c.tiles[i % c.tiles.length] }]}>
-            {item.thumb_url ? <ItemPhoto item={item} /> : <Kicker style={styles.noPhoto}>{item.name}</Kicker>}
-          </View>
-        )}
+  const used: Partial<Record<Slot, number>> = {};
+  let spare = 0;
+  const boxes = sorted.map((item): Box => {
+    const home = item.slot && SPOTS[item.slot];
+    if (!home) return SPARE[spare++ % SPARE.length];
+    const n = (used[item.slot!] = (used[item.slot!] ?? -1) + 1); // a second top etc. lies a little lower and right
+    return [home[0] + n * 0.07, home[1] + n * 0.06, home[2], home[3], home[4] + n * 6];
+  });
+  const picture = (item: Item, i: number) =>
+    item.cutout_url ? (
+      <ItemPhoto item={item} />
+    ) : (
+      <View style={[styles.tile, { backgroundColor: c.tiles[i % c.tiles.length] }]}>
+        {item.thumb_url ? <ItemPhoto item={item} /> : <Kicker style={styles.noPhoto}>{item.name}</Kicker>}
       </View>
     );
-  };
 
   return (
     <View
@@ -61,19 +70,31 @@ export function OutfitCard({
       {layout && items.every((i) => layout[i.id]) ? (
         <View style={styles.free}>
           {items.map((item) => {
-            const [x, y, size] = layout[item.id];
+            const [x, y, size, turn = 0] = layout[item.id];
             const box = { left: `${x * 100}%`, top: `${y * 100}%`, width: `${size * 100}%` } as const;
             return (
-              <View key={item.id} style={[styles.spot, box]}>
+              <View key={item.id} style={[styles.spot, box, { transform: [{ rotate: `${turn}deg` }] }]}>
                 <ItemPhoto item={item} />
               </View>
             );
           })}
         </View>
       ) : (
-        <View style={styles.board}>
-          {left.length > 0 && <View style={styles.column}>{left.map(piece)}</View>}
-          {right.length > 0 && <View style={[styles.column, styles.main]}>{right.map((x, i) => piece(x, i + 3))}</View>}
+        <View style={styles.free}>
+          {sorted.map((item, i) => {
+            const [x, y, w, h, turn] = boxes[i];
+            const box = {
+              left: `${x * 100}%`,
+              top: `${y * 100}%`,
+              width: `${w * 100}%`,
+              height: `${h * 100}%`,
+            } as const;
+            return (
+              <View key={item.id} style={[styles.laid, box, { transform: [{ rotate: `${turn}deg` }] }]}>
+                {picture(item, i)}
+              </View>
+            );
+          })}
         </View>
       )}
       <View style={styles.text}>
@@ -90,13 +111,18 @@ export function OutfitCard({
 
 const styles = StyleSheet.create({
   card: { overflow: 'hidden', boxShadow: '0px 4px 16px rgba(40, 30, 30, 0.07)' },
-  board: { flexDirection: 'row', gap: 6, padding: 10, aspectRatio: BOARD_RATIO },
   free: { aspectRatio: BOARD_RATIO, overflow: 'hidden' },
   spot: { position: 'absolute', aspectRatio: 1 },
-  column: { flex: 1, gap: 6 },
-  main: { flex: 1.15 },
-  piece: { minHeight: 0 },
-  tile: { flex: 1, margin: '6%', borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  laid: { position: 'absolute' },
+  tile: {
+    flex: 1,
+    margin: '6%',
+    borderRadius: 12,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0px 3px 10px rgba(40, 30, 30, 0.18)', // plain photos overlap too, so lift each one a little
+  },
   noPhoto: { textAlign: 'center', padding: 6 },
   text: { paddingHorizontal: 14, paddingTop: 10, gap: 3 },
   title: { fontSize: 15, fontWeight: '600' },

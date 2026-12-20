@@ -12,8 +12,11 @@ class SuggestionOut(BaseModel):
 
 
 Share = Annotated[float, Field(ge=0, le=1)]
-# x and y of the piece's top-left corner, and its width, as parts of the board's width and height.
-Spot = tuple[Share, Share, Annotated[float, Field(ge=0.1, le=1)]]
+Size = Annotated[float, Field(ge=0.1, le=1)]
+Turn = Annotated[float, Field(ge=-180, le=180)]
+# x and y of the piece's top-left corner, and its width, as parts of the board's width and height,
+# and (optional, saved since v1.16) how far it's turned, in degrees.
+Spot = tuple[Share, Share, Size] | tuple[Share, Share, Size, Turn]
 
 
 class OutfitIn(BaseModel):
