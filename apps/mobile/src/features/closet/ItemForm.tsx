@@ -4,6 +4,7 @@ import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import {
   addItem,
   cardPhoto,
+  getItem,
   keepOriginalPhoto,
   photoSrc,
   removeBackground,
@@ -16,6 +17,7 @@ import {
 } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Chip, ChipRow, Display, FadeIn, Field, Kicker, swatches, Text, label } from '../../ui';
+import { CutoutEditor } from './CutoutEditor';
 import { pickPhoto } from './pickPhoto';
 
 type Props = {
@@ -40,7 +42,10 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
   });
   const [photo, setPhoto] = useState<Photo | null>(null);
   const hadCutout = Boolean(item && (item.cutout_url || item.cutout_status === 'processing'));
-  const [cutout, setCutout] = useState(item ? hadCutout : true);
+  // keep: the photo as taken; ai: the AI cuts it out; hand: you brush it yourself, starting from the AI's cut-out
+  const [mode, setMode] = useState<'keep' | 'ai' | 'hand'>(!item || hadCutout ? 'ai' : 'keep');
+  const [editing, setEditing] = useState<Item | null>(null); // the item open in the brush editor
+  const [waiting, setWaiting] = useState(false); // for the AI's cut-out before the editor opens
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const c = theme.colors;
@@ -59,20 +64,57 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
     }
   }
 
+  /** Wait until the photo and the AI's cut-out are made, then open the brush editor on the result. */
+  async function brush(start: Promise<Item>) {
+    setWaiting(true);
+    try {
+      let current = await start;
+      for (let tries = 0; tries < 80; tries++) {
+        if (current.photo_status !== 'processing' && current.cutout_status !== 'processing') break;
+        await new Promise((done) => setTimeout(done, 1500));
+        current = await getItem(current.id);
+      }
+      setEditing(current);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setWaiting(false);
+  }
+
+  function pickMode(next: typeof mode) {
+    setMode(next);
+    // Editing an item: "by hand" opens the editor right away, on the AI's cut-out (made first if there is none).
+    if (item && next === 'hand') brush(item.cutout_url ? Promise.resolve(item) : removeBackground(item.id));
+  }
+
   async function save() {
     setBusy(true);
     setError(null);
     try {
       const clean = { ...fields, name: fields.name.trim(), brand: fields.brand?.trim() || null };
-      if (!item) return onDone(await addItem(clean, photo, cutout));
+      if (!item) {
+        const added = addItem(clean, photo, mode !== 'keep');
+        if (mode === 'hand' && photo) return brush(added); // the editor's Save or Cancel finishes
+        return onDone(await added);
+      }
       let saved = await updateItem(item.id, clean);
-      if (cutout !== hadCutout) saved = await (cutout ? removeBackground(item.id) : keepOriginalPhoto(item.id));
+      if (mode === 'keep' && hadCutout) saved = await keepOriginalPhoto(item.id);
+      if (mode === 'ai' && !hadCutout) saved = await removeBackground(item.id);
       onDone(saved);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
     }
   }
+
+  if (editing)
+    return (
+      <CutoutEditor
+        item={editing}
+        onCancel={() => (item ? (setEditing(null), setMode(editing.cutout_url ? 'ai' : 'keep')) : onDone(editing))}
+        onDone={(edited) => (item ? setEditing(null) : onDone(edited))}
+      />
+    );
 
   const shown = item && cardPhoto(item);
   const preview = photo?.uri ?? (shown ? photoSrc(shown) : null);
@@ -124,11 +166,22 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
 
         {hasPhoto && (
           <View style={styles.cutout}>
-            <Chip label="✂ Remove the background" selected={cutout} onPress={() => setCutout(!cutout)} />
+            <Kicker>Background</Kicker>
+            <ChipRow wrap>
+              <Chip label="Keep the photo" selected={mode === 'keep'} onPress={() => pickMode('keep')} />
+              <Chip label="✂ Cut out by AI" selected={mode === 'ai'} onPress={() => pickMode('ai')} />
+              <Chip label="🖌 Cut out by hand" selected={mode === 'hand'} onPress={() => pickMode('hand')} />
+            </ChipRow>
             <Text style={[styles.cutoutNote, { color: c.muted }]}>
-              {cutout
-                ? 'Saved as a cut-out, a few seconds after you save. The original is kept too.'
-                : 'Saved as the photo you took.'}
+              {waiting
+                ? 'Getting the AI’s cut-out ready for you to brush…'
+                : mode === 'keep'
+                  ? 'Saved as the photo you took.'
+                  : mode === 'ai'
+                    ? 'The AI cuts it out a few seconds after you save. The original is kept too.'
+                    : item
+                      ? 'Your brush changes are saved. Pick it again to keep brushing.'
+                      : 'After you add it, the AI makes a first cut-out and you brush to fix it.'}
             </Text>
           </View>
         )}

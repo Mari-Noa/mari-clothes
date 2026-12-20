@@ -8,7 +8,10 @@ export const CHANGELOG: Release[] = [
   {
     version: '1.12',
     date: '2026-12-20',
-    changes: ['Fix a cut-out by hand: erase the background or bring parts back with a brush', 'This “What’s new” card'],
+    changes: [
+      'Cut out by hand in Add or Edit: brush away the background, starting from the AI’s cut-out',
+      'This “What’s new” card',
+    ],
   },
   {
     version: '1.11',
