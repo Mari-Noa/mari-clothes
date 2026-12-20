@@ -47,6 +47,7 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel,
   const [mode, setMode] = useState<'keep' | 'ai' | 'hand'>(!item || hadCutout ? 'ai' : 'keep');
   const [editing, setEditing] = useState<Item | null>(null); // the item open in the brush editor
   const [waiting, setWaiting] = useState(false); // for the AI's cut-out before the editor opens
+  const [redone, setRedone] = useState(false); // the AI was asked for a fresh cut-out, over any brush changes
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const c = theme.colors;
@@ -199,11 +200,27 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel,
                 : mode === 'keep'
                   ? 'Saved as the photo you took.'
                   : mode === 'ai'
-                    ? 'The AI cuts it out a few seconds after you save. The original is kept too.'
+                    ? redone
+                      ? 'The AI is cutting it out again. It shows in a few seconds.'
+                      : hadCutout
+                        ? 'Cut out by the AI. Not happy with it? Let the AI try again from the original photo.'
+                        : 'The AI cuts it out a few seconds after you save. The original is kept too.'
                     : item
                       ? 'Your brush changes are saved. Pick it again to keep brushing.'
                       : 'After you add it, the AI makes a first cut-out and you brush to fix it.'}
             </Text>
+            {item && hadCutout && mode === 'ai' && !redone && !waiting && (
+              <Button
+                kind="soft"
+                title="✂ Cut out again by AI"
+                onPress={() =>
+                  removeBackground(item.id).then(
+                    () => setRedone(true),
+                    (e: Error) => setError(e.message),
+                  )
+                }
+              />
+            )}
           </View>
         )}
 

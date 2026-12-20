@@ -6,6 +6,11 @@ export type Release = { version: string; date?: string; changes: string[] };
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.17',
+    date: '2026-12-20',
+    changes: ['“Cut out again by AI” in Edit: a fresh AI cut-out over an old or hand-brushed one'],
+  },
+  {
     version: '1.16',
     date: '2026-12-20',
     changes: [
