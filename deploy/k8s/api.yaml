@@ -66,13 +66,14 @@ spec:
               valueFrom: {secretKeyRef: {name: mari-clothes-push, key: vapid-public-key, optional: true}}
           ports:
             - containerPort: 8000
+          # Health checks every 30s / 60s instead of 10s / 20s: each one wakes the Pi's CPU, and nobody needs faster.
           readinessProbe:
             httpGet: {path: /health, port: 8000}
-            periodSeconds: 10
+            periodSeconds: 30
           livenessProbe:
             httpGet: {path: /health, port: 8000}
             initialDelaySeconds: 10
-            periodSeconds: 20
+            periodSeconds: 60
           resources:
             requests: {cpu: 50m, memory: 96Mi}
             limits: {memory: 256Mi}

@@ -53,7 +53,7 @@ spec:
             - {name: admin, containerPort: 3903}
           readinessProbe:
             tcpSocket: {port: 3900}
-            periodSeconds: 10
+            periodSeconds: 30
           resources:
             requests: {cpu: 20m, memory: 64Mi}
             limits: {memory: 256Mi}

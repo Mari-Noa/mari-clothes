@@ -32,8 +32,11 @@ spec:
           # -B also runs the clock (Celery Beat) that starts the 7:30 morning outfit job. Fine with one replica only.
           # --max-memory-per-child: after a job leaves the process over ~350 MB (the AI model), start a fresh one,
           # so the memory goes back to the Pi instead of sitting there all day.
+          # --without-gossip/mingle/heartbeat: those are chats between several workers; with one worker they only
+          # wake the CPU and Redis every few seconds for nothing.
           command: [celery, -A, app.worker, worker, -B, --schedule, /tmp/beat-schedule, --concurrency, "1",
-                    --max-memory-per-child, "350000", --loglevel, info]
+                    --max-memory-per-child, "350000", --without-gossip, --without-mingle, --without-heartbeat,
+                    --loglevel, info]
           env:
             - name: DATABASE_URL
               valueFrom: {secretKeyRef: {name: mari-clothes-secrets, key: database-url}}

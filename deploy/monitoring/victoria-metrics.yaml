@@ -26,6 +26,11 @@ spec:
             limits: {memory: 384Mi}
           scrape:
             enabled: true
+            # Collect every 30s instead of 15s: half the work for every Pi, Kubernetes and VictoriaMetrics itself.
+            # The dashboards average over 5 minutes, so the graphs look the same.
+            config:
+              global:
+                scrape_interval: 30s
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

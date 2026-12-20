@@ -29,7 +29,7 @@ spec:
             - containerPort: 5432
           readinessProbe:
             exec: {command: [pg_isready, -U, clothes, -d, clothes]}
-            periodSeconds: 10
+            periodSeconds: 30  # an exec check starts a new process each time, so not too often
           resources:
             requests: {cpu: 50m, memory: 128Mi}
             limits: {memory: 384Mi}
