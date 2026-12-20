@@ -6,7 +6,15 @@ from sqlalchemy.orm import Session
 
 from app.features.closet.schemas import Tag
 from app.features.outfits.repository import OutfitRepository
-from app.features.outfits.schemas import OutfitIn, OutfitOut, OutfitPatch, PackingOut, SuggestionOut, TodayOut
+from app.features.outfits.schemas import (
+    DislikeIn,
+    OutfitIn,
+    OutfitOut,
+    OutfitPatch,
+    PackingOut,
+    SuggestionOut,
+    TodayOut,
+)
 from app.features.outfits.service import OutfitService
 from app.features.users.routes import CurrentUser
 from app.features.users.service import AuthError
@@ -63,6 +71,13 @@ def outfits(user: CurrentUser, service: Service) -> list[OutfitOut]:
 @router.post("/outfits", status_code=201)
 def add_outfit(data: OutfitIn, user: CurrentUser, service: Service) -> OutfitOut:
     return service.add(user.id, data)
+
+
+@router.post("/outfits/dislikes", status_code=204)
+def dislike(data: DislikeIn, user: CurrentUser, service: Service) -> Response:
+    """👎 on an idea: these pieces together count against future ideas."""
+    service.dislike(user.id, data.item_ids)
+    return Response(status_code=204)
 
 
 @router.patch("/outfits/{outfit_id}")

@@ -22,3 +22,14 @@ class Outfit(Base):
     # Empty for outfits from the idea engine, which the app lays out by slot.
     layout: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class OutfitDislike(Base):
+    """An idea its owner tapped 👎 on. Its pairs of pieces count against future ideas."""
+
+    __tablename__ = "outfit_dislikes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    item_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

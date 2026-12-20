@@ -25,6 +25,10 @@ class OutfitIn(BaseModel):
     layout: dict[int, Spot] | None = None  # from the outfit builder
 
 
+class DislikeIn(BaseModel):
+    item_ids: list[int] = Field(min_length=1, max_length=12)
+
+
 class OutfitPatch(BaseModel):
     """Only the fields sent are changed."""
 

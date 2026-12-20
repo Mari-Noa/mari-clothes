@@ -7,6 +7,7 @@ import {
   getOptions,
   getSections,
   getToday,
+  dislikeOutfit,
   saveOutfit,
   type Item,
   type Options,
@@ -261,6 +262,20 @@ export function ClosetScreen({ userName }: { userName: string }) {
                     onPress={() =>
                       saveOutfit(idea.items, 'Weather look').then(
                         () => toast('Saved to your outfits'),
+                        (e: Error) => toast(e.message),
+                      )
+                    }
+                  />
+                  <Button
+                    kind="quiet"
+                    title="👎"
+                    accessibilityLabel="Not for me"
+                    onPress={() =>
+                      dislikeOutfit(idea.items).then(
+                        () => {
+                          setToday({ ...today, ideas: today.ideas.filter((x) => x !== idea) });
+                          toast('Got it, fewer ideas like that');
+                        },
                         (e: Error) => toast(e.message),
                       )
                     }

@@ -2,7 +2,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.features.closet.models import Item, Section
-from app.features.outfits.models import Outfit
+from app.features.outfits.models import Outfit, OutfitDislike
 
 
 class OutfitRepository:
@@ -25,11 +25,14 @@ class OutfitRepository:
         query = select(Outfit).where(Outfit.user_id == user_id)
         return list(self.db.scalars(query.order_by(Outfit.favorite.desc(), Outfit.id.desc())))
 
+    def dislikes(self, user_id: int) -> list[OutfitDislike]:
+        return list(self.db.scalars(select(OutfitDislike).where(OutfitDislike.user_id == user_id)))
+
     def outfit(self, user_id: int, outfit_id: int) -> Outfit | None:
         outfit = self.db.get(Outfit, outfit_id)
         return outfit if outfit and outfit.user_id == user_id else None
 
-    def add(self, outfit: Outfit) -> None:
+    def add(self, outfit: Outfit | OutfitDislike) -> None:
         self.db.add(outfit)
         self.db.flush()
 

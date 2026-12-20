@@ -3,6 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } 
 
 import {
   deleteOutfit,
+  dislikeOutfit,
   getOptions,
   getOutfits,
   getSuggestions,
@@ -61,6 +62,12 @@ export function OutfitsScreen() {
     await saveOutfit(idea.items, `${tag ? label(tag) : 'Everyday'} look`);
     toast('Saved to your outfits');
     loadSaved();
+  }
+
+  async function dislike(idea: Suggestion) {
+    await dislikeOutfit(idea.items);
+    setIdeas((all) => all?.filter((x) => x !== idea) ?? null);
+    toast('Got it, fewer ideas like that');
   }
 
   async function toggleFavorite(outfit: Outfit) {
@@ -141,7 +148,12 @@ export function OutfitsScreen() {
               items={idea.items}
               title={`Idea ${i + 1}`}
               subtitle={idea.reason}
-              actions={<Button kind="soft" title="♡ Save" onPress={() => save(idea)} />}
+              actions={
+                <>
+                  <Button kind="soft" title="♡ Save" onPress={() => save(idea)} />
+                  <Button kind="quiet" title="👎" accessibilityLabel="Not for me" onPress={() => dislike(idea)} />
+                </>
+              }
             />
           </FadeIn>
         ))}

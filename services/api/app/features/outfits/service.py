@@ -7,7 +7,7 @@ from app.features.closet.models import Item
 from app.features.closet.schemas import ItemOut
 from app.features.closet.service import to_out
 from app.features.outfits import suggest
-from app.features.outfits.models import Outfit
+from app.features.outfits.models import Outfit, OutfitDislike
 from app.features.outfits.repository import OutfitRepository
 from app.features.outfits.schemas import (
     OutfitIn,
@@ -56,14 +56,28 @@ class OutfitService:
             if names.get(i.section_id) in suggest.SLOTS
         }
 
-    def _liked(self, user_id: int) -> dict[frozenset[int], float]:
-        """Pairs of items from saved outfits (a favourite counts double), so ideas lean towards your taste."""
+    def _taste(self, user_id: int) -> dict:
+        """What the owner liked and didn't: pairs from saved outfits (a favourite counts double) are a boost,
+        pairs from 👎 ideas a penalty, and a 👎 outfit never comes back as it was."""
         liked: dict[frozenset[int], float] = {}
         for outfit in self.repo.outfits(user_id):
             for a, b in itertools.combinations(set(outfit.item_ids), 2):
                 key = frozenset((a, b))
                 liked[key] = min(liked.get(key, 0) + (1 if outfit.favorite else 0.5), 2)
-        return liked
+        banned = set()
+        for no in self.repo.dislikes(user_id):
+            banned.add(frozenset(no.item_ids))
+            for a, b in itertools.combinations(set(no.item_ids), 2):
+                key = frozenset((a, b))
+                liked[key] = max(liked.get(key, 0) - 0.5, -2)
+        return {"liked": liked, "banned": banned}
+
+    def dislike(self, user_id: int, item_ids: list[int]) -> None:
+        owned = {i.id for i in self.repo.items(user_id)}
+        if any(i not in owned for i in item_ids):
+            raise AuthError(404, "Item not found")
+        self.repo.add(OutfitDislike(user_id=user_id, item_ids=sorted(set(item_ids))))
+        self.repo.commit()
 
     def _ideas(
         self, items: list[Item], slot_of: dict[int, str], request: suggest.Request
@@ -80,7 +94,7 @@ class OutfitService:
             seasons=(suggest.season_of(self.today),),
             weather=forecast,
             count=count,
-            liked=self._liked(user.id),
+            **self._taste(user.id),
         )
         SUGGESTIONS.labels(kind="weather").inc()
         return TodayOut(
@@ -99,11 +113,11 @@ class OutfitService:
         items, slot_of = self._closet(user_id)
         forecast = self.trip_forecast(city, start, end) or {}
         SUGGESTIONS.labels(kind="trip").inc()
-        days, packed, liked = [], {}, self._liked(user_id)
+        days, packed, taste = [], {}, self._taste(user_id)
         for n in range((end - start).days + 1):
             day = start + timedelta(days=n)
             w = forecast.get(day)
-            request = suggest.Request(seasons=(suggest.season_of(day),), weather=w, count=3, liked=liked)
+            request = suggest.Request(seasons=(suggest.season_of(day),), weather=w, count=3, **taste)
             ideas = suggest.suggest(items, slot_of, request, self.rng)
             outfit = max(ideas, key=lambda s: sum(i.id in packed for i in s.items), default=None)
             outfit_items = outfit.items if outfit else []
@@ -133,7 +147,7 @@ class OutfitService:
             seasons=(suggest.season_of(self.today),),
             locked=locked,
             count=count,
-            liked=self._liked(user_id),
+            **self._taste(user_id),
         )
         SUGGESTIONS.labels(kind="item" if locked else "occasion" if tag else "general").inc()
         return self._ideas(items, slot_of, request)

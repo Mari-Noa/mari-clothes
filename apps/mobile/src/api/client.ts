@@ -12,7 +12,7 @@ export type User = {
   is_admin?: boolean;
 };
 export type Profile = Partial<Pick<User, 'name' | 'city' | 'theme'>>;
-export type Options = { colors: string[]; seasons: string[]; tags: string[] };
+export type Options = { colors: string[]; seasons: string[]; tags: string[]; warmths?: string[]; patterns?: string[] };
 export type Section = { id: number; name: string; custom: boolean; item_count: number };
 export type ItemFields = {
   name: string;
@@ -21,6 +21,8 @@ export type ItemFields = {
   colors: string[];
   seasons: string[];
   tags: string[];
+  warmth?: string | null; // optional: light, medium or warm
+  pattern?: string | null; // optional: stripes, animal…; empty is plain
 };
 export type Item = ItemFields & {
   id: number;
@@ -164,6 +166,9 @@ export function getSuggestions(options: { tag?: string; item_id?: number; count?
 export const getOutfits = () => authed<Outfit[]>('/outfits');
 export const saveOutfit = (items: Item[], name?: string, layout?: Layout) =>
   authed<Outfit>('/outfits', 'POST', { item_ids: items.map((i) => i.id), ...(name ? { name } : {}), layout });
+/** 👎 on an idea: these pieces together count against future ideas, and this exact outfit won't come back. */
+export const dislikeOutfit = (items: Item[]) =>
+  authed<void>('/outfits/dislikes', 'POST', { item_ids: items.map((i) => i.id) });
 export const updateOutfit = (id: number, changes: { name?: string; favorite?: boolean }) =>
   authed<Outfit>(`/outfits/${id}`, 'PATCH', changes);
 export const deleteOutfit = (id: number) => authed<void>(`/outfits/${id}`, 'DELETE');

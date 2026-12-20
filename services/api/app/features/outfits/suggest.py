@@ -41,6 +41,16 @@ FEEL_SEASONS = {
     "cool": ("autumn", "winter"),
     "cold": ("winter",),
 }
+# Which warmth of top, bottom or dress suits a day that feels like this (items with no warmth always fit).
+FEEL_WARMTH = {
+    "hot": ("light",),
+    "warm": ("light", "medium"),
+    "mild": ("light", "medium"),
+    "cool": ("medium", "warm"),
+    "cold": ("medium", "warm"),
+}
+SWING = 10  # a day whose low is this many degrees under its high calls for a layer to take off
+METALS = {"gold", "silver"}
 MAX_TRIES = 400  # random combinations scored per request, so a big closet stays fast on a Pi
 
 
@@ -66,6 +76,14 @@ def pair_score(a: list[str], b: list[str]) -> float:
     return CLASH
 
 
+def metal_score(a: list[str], b: list[str]) -> float:
+    """Gold details with gold, silver with silver. Mixing them looks accidental."""
+    ma, mb = set(a) & METALS, set(b) & METALS
+    if not ma or not mb:
+        return 0
+    return 0.5 if ma & mb else -1
+
+
 def style_score(a: list[str], b: list[str]) -> float:
     """Do two items belong to the same kind of day? Untagged items go with anything."""
     if not a or not b:
@@ -84,7 +102,9 @@ class Request:
     locked: Item | None = None  # "what goes with this?": this item is in every outfit
     count: int = 3
     weather: Weather | None = None  # today's weather picks the seasons and whether a coat is needed
-    liked: dict[frozenset[int], float] = field(default_factory=dict)  # pairs from saved outfits: a boost
+    # Pairs from saved outfits (a boost) and from 👎 ideas (a penalty), and the 👎 outfits themselves.
+    liked: dict[frozenset[int], float] = field(default_factory=dict)
+    banned: set[frozenset[int]] = field(default_factory=set)
 
     def __post_init__(self):
         if self.weather:
@@ -93,8 +113,17 @@ class Request:
     @property
     def wants_coat(self) -> bool:
         if self.weather:
-            return self.weather.feel in ("cool", "cold") or self.weather.rain >= 50
+            return self.weather.feel in ("cool", "cold") or self.weather.rain >= 50 or self.swingy
         return not set(self.seasons) <= {"spring", "summer"}
+
+    @property
+    def swingy(self) -> bool:
+        return bool(self.weather) and self.weather.high - self.weather.low >= SWING
+
+    def warm_enough(self, item: Item, slot: str) -> bool:
+        if not self.weather or not item.warmth or slot not in ("top", "bottom", "dress"):
+            return True
+        return item.warmth in FEEL_WARMTH[self.weather.feel]
 
 
 @dataclass
@@ -120,7 +149,8 @@ def suggest(
     """slot_of maps an item id to its slot. Returns up to request.count different outfits, best first."""
     by_slot: dict[str, list[Item]] = {}
     for item in items:
-        if item.id in slot_of and (fits(item, request) or item is request.locked):
+        ok = item.id in slot_of and fits(item, request) and request.warm_enough(item, slot_of[item.id])
+        if ok or item is request.locked:
             by_slot.setdefault(slot_of[item.id], []).append(item)
     locked_slot = slot_of.get(request.locked.id) if request.locked else None
     if locked_slot:
@@ -134,11 +164,15 @@ def suggest(
             combos += itertools.product(*(by_slot[slot] for slot in core))
     rng.shuffle(combos)
 
+    def plain(item: Item) -> list[str]:  # a pattern is multicoloured by nature; judge its other colours
+        return [c for c in item.colors if c != "multicolor"] if item.pattern else item.colors
+
     def pair(a: Item, b: Item) -> float:
-        colour, style = pair_score(a.colors, b.colors), style_score(a.tags, b.tags)
-        if CLASH in (colour, style):
+        colour, style = pair_score(plain(a), plain(b)), style_score(a.tags, b.tags)
+        if CLASH in (colour, style) or (a.pattern and b.pattern):  # one pattern per outfit
             return CLASH
-        return colour + style + request.liked.get(frozenset((a.id, b.id)), 0)
+        taste = request.liked.get(frozenset((a.id, b.id)), 0)
+        return colour + style + metal_score(a.colors, b.colors) + taste
 
     best: dict[frozenset[int], Suggestion] = {}
     for core_items in combos[:MAX_TRIES]:
@@ -157,11 +191,13 @@ def suggest(
         score = outfit_score(outfit, [pair(a, b) for a, b in itertools.combinations(outfit, 2)])
         score += rng.random() * 0.3  # a little variety for Shuffle, never enough to beat a better match
         key = frozenset(i.id for i in outfit)
+        if key in request.banned:
+            continue
         if key not in best or best[key].score < score:
-            liked = any(
-                frozenset((a.id, b.id)) in request.liked for a, b in itertools.combinations(outfit, 2)
-            )
-            best[key] = Suggestion(outfit, score, reasons_for(outfit, request, liked))
+            pairs = [frozenset((a.id, b.id)) for a, b in itertools.combinations(outfit, 2)]
+            liked = any(request.liked.get(p, 0) > 0 for p in pairs)
+            layered = request.swingy and any(slot_of[i.id] == "coat" for i in outfit)
+            best[key] = Suggestion(outfit, score, reasons_for(outfit, request, liked, layered))
     ranked = sorted(best.values(), key=lambda s: s.score, reverse=True)
     good = [s for s in ranked if s.score > CLASH + 1]
     return (good or ranked)[: request.count]  # a clashing idea only when the closet can't make a good one
@@ -179,12 +215,16 @@ def outfit_score(outfit: list[Item], pairs: list[float]) -> float:
     return sum(pairs) / max(len(pairs), 1) + (0.5 if len(brights) == 1 else 0)  # one accent colour looks best
 
 
-def reasons_for(outfit: list[Item], request: Request, liked: bool = False) -> list[str]:
+def reasons_for(
+    outfit: list[Item], request: Request, liked: bool = False, layered: bool = False
+) -> list[str]:
     colors = {c for item in outfit for c in item.colors}
     reasons = []
     if w := request.weather:
         rain = f", {w.rain}% chance of rain" if w.rain >= 30 else ""
         reasons.append(f"For {round(w.high)}° and {w.sky} in {w.city}{rain}")
+        if layered:
+            reasons.append(f"A layer for the {round(w.low)}° morning, off by noon")
     if request.locked:
         reasons.append(f"Built around your {display_name(request.locked).lower()}")
     # Three or more pieces in one colour, like the brown leather looks; a bright colour wins over a neutral.
@@ -206,6 +246,11 @@ def reasons_for(outfit: list[Item], request: Request, liked: bool = False) -> li
         reasons.append(f"Good for {request.tag}")
     elif len(tags) >= 2 and (shared := set.intersection(*tags)):
         reasons.append(f"All {min(shared)} pieces")
+    if patterned := next((i.pattern for i in outfit if i.pattern), None):
+        reasons.append(f"One {patterned} piece, the rest plain")
+    metal = {c for i in outfit for c in i.colors} & METALS
+    if len(metal) == 1 and sum(bool(set(i.colors) & METALS) for i in outfit) >= 2:
+        reasons.append(f"Matching {next(iter(metal))} details")
     if liked:
         reasons.append("Like outfits you saved")
     return reasons

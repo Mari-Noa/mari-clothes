@@ -285,3 +285,69 @@ def test_built_outfits_keep_their_layout(client):
         ).status_code
         == 422
     )
+
+
+def test_warmth_patterns_and_metals():
+    pick = lambda items, slots, **kw: [
+        {i.name for i in s.items}
+        for s in suggest.suggest(items, slots, suggest.Request(count=5, **kw), random.Random(1))
+    ]
+    # Warmth (optional): a light top stays home on a cold day, a warm one on a hot day; no warmth always fits.
+    tops = [
+        Item(id=1, name="Linen shirt", colors=["white"], tags=[], seasons=[], warmth="light"),
+        Item(id=2, name="Wool jumper", colors=["grey"], tags=[], seasons=[], warmth="warm"),
+        Item(id=3, name="Jeans", colors=["navy"], tags=[], seasons=[]),
+    ]
+    slots = {1: "top", 2: "top", 3: "bottom"}
+    assert pick(tops, slots, weather=Weather("Safed", 6, 2, 0, "sunny")) == [{"Wool jumper", "Jeans"}]
+    assert pick(tops, slots, weather=Weather("Eilat", 33, 27, 0, "sunny")) == [{"Linen shirt", "Jeans"}]
+
+    # A swingy day (14° to 26°) brings a layer, even with no rain.
+    coat = Item(id=4, name="Denim jacket", colors=["navy"], tags=[], seasons=[])
+    swing = suggest.suggest(
+        [*tops, coat],
+        {**slots, 4: "coat"},
+        suggest.Request(weather=Weather("Jerusalem", 26, 14, 0, "sunny")),
+        random.Random(1),
+    )
+    assert "Denim jacket" in {i.name for i in swing[0].items} and "14° morning" in swing[0].reason
+
+    # One pattern per outfit; a pattern's "multicolor" doesn't count as a clash.
+    patterned = [
+        Item(id=1, name="Leopard top", colors=["brown", "multicolor"], tags=[], seasons=[], pattern="animal"),
+        Item(id=2, name="Striped skirt", colors=["navy", "white"], tags=[], seasons=[], pattern="stripes"),
+        Item(id=3, name="Black jeans", colors=["black"], tags=[], seasons=[]),
+    ]
+    looks = suggest.suggest(
+        patterned, {1: "top", 2: "bottom", 3: "bottom"}, suggest.Request(), random.Random(1)
+    )
+    assert {i.name for i in looks[0].items} == {"Leopard top", "Black jeans"}
+    assert "One animal piece" in looks[0].reason
+
+    # Metals: gold goes with gold.
+    assert suggest.metal_score(["brown", "gold"], ["gold"]) == 0.5
+    assert suggest.metal_score(["black", "silver"], ["gold"]) == -1
+    assert suggest.metal_score(["black"], ["gold"]) == 0
+
+
+def test_thumbs_down_teaches_it(client):
+    headers = auth(signup(client).json())
+    tee = add_item(client, headers, name="Tee", section_id=TOPS, colors=["white"], tags=[], seasons=[]).json()
+    jeans = add_item(client, headers, name="Jeans", section_id=BOTTOMS, colors=["blue"], tags=[], seasons=[])
+    jeans = jeans.json()
+    ideas = client.get("/outfits/suggestions", headers=headers).json()
+    assert len(ideas) == 1
+
+    no = client.post("/outfits/dislikes", headers=headers, json={"item_ids": [tee["id"], jeans["id"]]})
+    assert no.status_code == 204
+    assert client.get("/outfits/suggestions", headers=headers).json() == []  # that exact outfit is gone
+    assert client.post("/outfits/dislikes", headers=headers, json={"item_ids": [999]}).status_code == 404
+
+    # Warmth and pattern are optional, and can be set and cleared.
+    item = client.patch(
+        f"/items/{tee['id']}", headers=headers, json={"warmth": "light", "pattern": "stripes"}
+    )
+    assert item.json()["warmth"] == "light" and item.json()["pattern"] == "stripes"
+    cleared = client.patch(f"/items/{tee['id']}", headers=headers, json={"pattern": None}).json()
+    assert cleared["pattern"] is None and cleared["warmth"] == "light"
+    assert client.patch(f"/items/{tee['id']}", headers=headers, json={"warmth": "toasty"}).status_code == 422

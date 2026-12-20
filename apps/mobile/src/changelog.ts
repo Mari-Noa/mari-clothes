@@ -6,6 +6,16 @@ export type Release = { version: string; date?: string; changes: string[] };
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.20',
+    date: '2026-12-20',
+    changes: [
+      'Optional warmth on items: light tops stay home on cold days, and a swingy day brings a layer',
+      'Optional pattern on items: one pattern per outfit, like a leopard top with plain basics',
+      '👎 on an idea: it learns what you don’t like',
+      'Gold details go with gold, silver with silver',
+    ],
+  },
+  {
     version: '1.19',
     date: '2026-12-20',
     changes: ['Names are optional: leave it empty and the item is called by its colour and kind, like “Navy top”'],

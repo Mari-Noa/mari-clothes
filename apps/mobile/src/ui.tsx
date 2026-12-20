@@ -160,12 +160,14 @@ export function Button({
   disabled,
   quiet,
   kind = quiet ? 'quiet' : 'primary',
+  accessibilityLabel,
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
   quiet?: boolean;
   kind?: ButtonKind;
+  accessibilityLabel?: string; // for a title that's only an emoji
 }) {
   const { theme } = useTheme();
   const { hovered, pressed, handlers } = usePress();
@@ -179,6 +181,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       onPress={onPress}
       disabled={disabled}

@@ -10,6 +10,8 @@ Color = Literal[
 ]  # fmt: skip
 Season = Literal["spring", "summer", "autumn", "winter"]
 Tag = Literal["everyday", "work", "sport", "party", "date", "formal"]
+Warmth = Literal["light", "medium", "warm"]  # optional: how warm it keeps you
+Pattern = Literal["stripes", "checks", "dots", "floral", "animal", "print"]  # optional: empty means plain
 PhotoSize = Literal["full", "thumb", "cutout", "mask"]
 
 
@@ -17,6 +19,8 @@ class Options(BaseModel):
     colors: list[str] = list(Color.__args__)
     seasons: list[str] = list(Season.__args__)
     tags: list[str] = list(Tag.__args__)
+    warmths: list[str] = list(Warmth.__args__)
+    patterns: list[str] = list(Pattern.__args__)
 
 
 class SectionIn(BaseModel):
@@ -37,6 +41,8 @@ class ItemIn(BaseModel):
     colors: list[Color] = []
     seasons: list[Season] = []
     tags: list[Tag] = []
+    warmth: Warmth | None = None
+    pattern: Pattern | None = None
     remove_background: bool = True  # make a see-through cut-out of the photo
     draft: bool = False  # many photos at once: details are filled in afterwards
 
@@ -50,6 +56,8 @@ class ItemPatch(BaseModel):
     colors: list[Color] | None = None
     seasons: list[Season] | None = None
     tags: list[Tag] | None = None
+    warmth: Warmth | None = None  # like brand, sending null clears it
+    pattern: Pattern | None = None
     draft: Literal[False] | None = None  # False finishes a draft; it then needs every detail
 
 
@@ -75,6 +83,8 @@ class ItemOut(BaseModel):
     colors: list[str]
     seasons: list[str]
     tags: list[str]
+    warmth: str | None = None
+    pattern: str | None = None
     photo_status: str
     thumb_url: str | None
     photo_url: str | None

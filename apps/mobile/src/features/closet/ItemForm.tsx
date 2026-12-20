@@ -40,7 +40,12 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel,
     colors: item?.colors ?? [],
     seasons: item?.seasons ?? [],
     tags: item?.tags ?? [],
+    warmth: item?.warmth ?? null,
+    pattern: item?.pattern ?? null,
   });
+  // Warmth and pattern are one choice each, and optional: tapping the chosen one again clears it.
+  const pickOne = (key: 'warmth' | 'pattern', word: string) =>
+    setFields({ ...fields, [key]: fields[key] === word ? null : word });
   const [photo, setPhoto] = useState<Photo | null>(null);
   const hadCutout = Boolean(item && (item.cutout_url || item.cutout_status === 'processing'));
   // keep: the photo as taken; ai: the AI cuts it out; hand: you brush it yourself, starting from the AI's cut-out
@@ -277,6 +282,18 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel,
         <ChipRow wrap>
           {options.tags.map((t) => (
             <Chip key={t} label={label(t)} selected={fields.tags.includes(t)} onPress={() => toggle('tags', t)} />
+          ))}
+        </ChipRow>
+        <Kicker>Warmth (optional)</Kicker>
+        <ChipRow wrap>
+          {(options.warmths ?? []).map((w) => (
+            <Chip key={w} label={label(w)} selected={fields.warmth === w} onPress={() => pickOne('warmth', w)} />
+          ))}
+        </ChipRow>
+        <Kicker>Pattern (optional, empty is plain)</Kicker>
+        <ChipRow wrap>
+          {(options.patterns ?? []).map((p) => (
+            <Chip key={p} label={label(p)} selected={fields.pattern === p} onPress={() => pickOne('pattern', p)} />
           ))}
         </ChipRow>
       </ScrollView>

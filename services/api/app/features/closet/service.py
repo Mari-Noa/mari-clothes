@@ -43,6 +43,8 @@ def to_out(item: Item, wears: tuple[int, date | None] = (0, None)) -> ItemOut:
         colors=item.colors,
         seasons=item.seasons,
         tags=item.tags,
+        warmth=item.warmth,
+        pattern=item.pattern,
         photo_status=item.photo_status,
         thumb_url=photos.signed_url(item.id, "thumb") if ready else None,
         photo_url=photos.signed_url(item.id, "full") if ready else None,
@@ -198,7 +200,11 @@ class ClosetService:
             if missing:
                 raise AuthError(422, f"Before it joins your closet, give it {', '.join(missing)}")
         for field, value in changes.items():
-            if value is not None or field == "brand":  # brand is the only field that can be cleared
+            if value is not None or field in (
+                "brand",
+                "warmth",
+                "pattern",
+            ):  # the optional ones can be cleared
                 setattr(item, field, value)
         self.repo.commit()
         return self.item_out(user_id, item_id)

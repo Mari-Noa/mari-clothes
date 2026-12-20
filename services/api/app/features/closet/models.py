@@ -29,6 +29,8 @@ class Item(Base):
     colors: Mapped[list[str]] = mapped_column(JSON, default=list)
     seasons: Mapped[list[str]] = mapped_column(JSON, default=list)
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    warmth: Mapped[str | None] = mapped_column(String(10))  # light, medium or warm; empty = not given
+    pattern: Mapped[str | None] = mapped_column(String(10))  # stripes, animal…; empty = plain
     # none → processing → ready (or failed). The photo files are <user>/<item>-full.jpg and -thumb.jpg.
     photo_status: Mapped[str] = mapped_column(String(12), default="none")
     photo_bytes: Mapped[int] = mapped_column(default=0)
