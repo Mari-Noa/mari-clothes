@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
   Easing,
   Platform,
@@ -19,6 +20,8 @@ import {
 import { useTheme } from './theme/ThemeProvider';
 
 const native = Platform.OS !== 'web'; // the web build has no native animation driver
+const easeOut = Easing.bezier(0.23, 1, 0.32, 1); // a stronger ease-out than the built-in one: fast start, soft landing
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const softShadow = (strength: number) => ({
   boxShadow: `0px ${strength * 2}px ${strength * 6}px rgba(40, 30, 30, ${0.04 + strength * 0.015})`,
 });
@@ -106,17 +109,24 @@ export function Tag({ children, solid }: { children: ReactNode; solid?: boolean 
 }
 
 /** Pressed and hovered state for anything you can tap. */
+const canHover = Platform.OS === 'web' && typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+
 function usePress() {
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
+  const scale = useRef(new Animated.Value(1)).current;
+  // Press in quickly, let go a little slower: the finger decides on the way in, the app answers on the way out.
+  const squash = (to: number, duration: number) =>
+    Animated.timing(scale, { toValue: to, duration, easing: easeOut, useNativeDriver: native }).start();
   return {
     hovered,
     pressed,
+    scale,
     handlers: {
-      onHoverIn: () => setHovered(true),
+      onHoverIn: () => canHover && setHovered(true),
       onHoverOut: () => setHovered(false),
-      onPressIn: () => setPressed(true),
-      onPressOut: () => setPressed(false),
+      onPressIn: () => (setPressed(true), squash(0.97, 110)),
+      onPressOut: () => (setPressed(false), squash(1, 180)),
     },
   };
 }
@@ -136,9 +146,18 @@ export function PressCard({
   tint?: string;
 }) {
   const { theme } = useTheme();
-  const { hovered, pressed, handlers } = usePress();
+  const { hovered, pressed, scale, handlers } = usePress();
+  const lift = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(lift, {
+      toValue: hovered && !pressed ? -3 : 0,
+      duration: hovered ? 150 : 200,
+      easing: easeOut,
+      useNativeDriver: native,
+    }).start();
+  }, [hovered, pressed, lift]);
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
@@ -148,7 +167,7 @@ export function PressCard({
         {
           backgroundColor: tint ?? theme.colors.surface,
           borderRadius: theme.radius,
-          transform: [{ translateY: hovered && !pressed ? -3 : 0 }, { scale: pressed ? 0.97 : 1 }],
+          transform: [{ translateY: lift }, { scale }],
         },
         softShadow(hovered ? 3 : 1),
         theme.card,
@@ -156,7 +175,7 @@ export function PressCard({
       ]}
     >
       {children}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -178,7 +197,7 @@ export function Button({
   accessibilityLabel?: string; // for a title that's only an emoji
 }) {
   const { theme } = useTheme();
-  const { hovered, pressed, handlers } = usePress();
+  const { hovered, scale, handlers } = usePress();
   const c = theme.colors;
   const look = {
     primary: { bg: c.accent, fg: c.onAccent },
@@ -187,7 +206,7 @@ export function Button({
     quiet: { bg: hovered ? c.soft : 'transparent', fg: c.text },
   }[kind];
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
@@ -200,7 +219,7 @@ export function Button({
           backgroundColor: look.bg,
           borderRadius: theme.buttonRadius ?? 999,
           opacity: disabled ? 0.45 : hovered && kind !== 'quiet' ? 0.9 : 1,
-          transform: [{ scale: pressed ? 0.97 : 1 }],
+          transform: [{ scale }],
         },
       ]}
     >
@@ -213,7 +232,7 @@ export function Button({
       >
         {title}
       </RNText>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -261,19 +280,20 @@ export function Chip({
   swatch?: string;
 }) {
   const { theme } = useTheme();
-  const { hovered, handlers } = usePress();
+  const { hovered, scale, handlers } = usePress();
   const c = theme.colors;
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
       accessibilityLabel={text}
       onPress={onPress}
-      onHoverIn={handlers.onHoverIn}
-      onHoverOut={handlers.onHoverOut}
+      hitSlop={4}
+      {...handlers}
       style={[
         styles.chip,
         {
+          transform: [{ scale }],
           backgroundColor: selected ? c.accent : hovered ? c.soft : c.surface,
           borderColor: selected ? c.accent : c.soft,
         },
@@ -291,7 +311,7 @@ export function Chip({
       <RNText style={[styles.chipText, { color: selected ? c.onAccent : c.text, fontFamily: theme.fonts.body }]}>
         {text}
       </RNText>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -317,15 +337,23 @@ export function FadeIn({
 }) {
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(progress, {
-      toValue: 1,
-      duration: 420,
-      delay: Math.min(index, 12) * 40,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: native,
-    }).start();
+    let cancelled = false;
+    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (cancelled) return;
+      if (reduce) return progress.setValue(1); // no movement for people who asked for less
+      Animated.timing(progress, {
+        toValue: 1,
+        duration: 280,
+        delay: Math.min(index, 6) * 35,
+        easing: easeOut,
+        useNativeDriver: native,
+      }).start();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [progress, index]);
-  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] });
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [8, 0] });
   return <Animated.View style={[style, { opacity: progress, transform: [{ translateY }] }]}>{children}</Animated.View>;
 }
 
@@ -342,9 +370,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = (text: string) => {
     setMessage(text);
     clearTimeout(timer.current);
-    Animated.spring(pop, { toValue: 1, useNativeDriver: native, friction: 7 }).start();
+    Animated.timing(pop, { toValue: 1, duration: 240, easing: easeOut, useNativeDriver: native }).start();
     timer.current = setTimeout(
-      () => Animated.timing(pop, { toValue: 0, duration: 200, useNativeDriver: native }).start(() => setMessage(null)),
+      () => Animated.timing(pop, { toValue: 0, duration: 160, easing: easeOut, useNativeDriver: native }).start(({ finished }) => finished && setMessage(null)), // a new toast interrupts the exit: keep it,
       2200,
     );
   };
@@ -361,7 +389,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             styles.toastLane,
             {
               opacity: pop,
-              transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [30, 0] }) }],
+              transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
             },
           ]}
         >
@@ -394,7 +422,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 999,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 10, // with the hit slop that is a 44pt target
   },
   chipText: { fontSize: 13, fontWeight: '600' },
   swatch: { width: 12, height: 12, borderRadius: 6, borderWidth: 1 },

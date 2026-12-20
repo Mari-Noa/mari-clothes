@@ -25,6 +25,12 @@ export function ProfileScreen({
   const [city, setCity] = useState(user.city ?? '');
   const [error, setError] = useState<string | null>(null);
   const c = theme.colors;
+  const unsaved =
+    themeName !== user.theme ||
+    photoMode !== (user.photo_mode ?? 'banner') ||
+    vibeCards !== (user.vibe_cards ?? true) ||
+    name !== user.name ||
+    city.trim() !== (user.city ?? '');
 
   // Leaving without saving puts the saved theme back.
   const saved = useRef(user);
@@ -148,6 +154,7 @@ export function ProfileScreen({
           {error}
         </Text>
       )}
+      {unsaved && <Kicker>You have changes that aren't saved yet.</Kicker>}
       <Button title="Save" onPress={save} />
       <MorningCard user={user} onChange={onChange} />
       <Button quiet title="Log out" onPress={onLogout} />

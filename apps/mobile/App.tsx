@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 
 import { getMe, logout, type User } from './src/api/client';
 import { AdminScreen } from './src/features/admin/AdminScreen';
@@ -41,6 +41,12 @@ function Root() {
   }, [user, setThemeName, setPhotoMode, setVibeCards]);
 
   const c = theme.colors;
+  // On the web the browser bar, the notch area and the page behind the app follow the theme, not a fixed colour.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c.background);
+    document.body.style.backgroundColor = c.background;
+  }, [c.background]);
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: c.background }]}>
       {backdrop && theme.photo && (

@@ -42,13 +42,18 @@ export function OutfitsScreen() {
   const [saved, setSaved] = useState<Outfit[]>([]);
   const [deleting, setDeleting] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const [page, setPage] = useState<'ideas' | 'build' | 'pack'>('ideas');
 
   const shuffle = useCallback(() => {
-    setIdeas(null);
+    // Keep the old ideas on screen, dimmed, until the new ones arrive: the page doesn't collapse and jump.
+    setLoading(true);
+    setError(null);
     const fail = (e: Error) => setError(e.message);
-    if (tag) getSuggestions({ tag, count: 4 }).then(setIdeas, fail);
-    else getToday(4).then((t) => (setWeather(t.weather), setIdeas(t.ideas)), fail);
+    const done = tag
+      ? getSuggestions({ tag, count: 4 }).then(setIdeas, fail)
+      : getToday(4).then((t) => (setWeather(t.weather), setIdeas(t.ideas)), fail);
+    done.finally(() => setLoading(false));
   }, [tag]);
   const loadSaved = () => getOutfits().then(setSaved, () => {});
 
@@ -126,7 +131,7 @@ export function OutfitsScreen() {
 
       <View style={styles.rowBetween}>
         <Display size={22}>{tag ? `For ${tag}` : 'For today'}</Display>
-        <Button kind="soft" title="↻ Shuffle" onPress={shuffle} />
+        <Button kind="soft" title="↻ Shuffle" onPress={shuffle} disabled={loading} />
       </View>
 
       {error && <Text style={{ color: c.danger }}>{error}</Text>}
@@ -141,7 +146,7 @@ export function OutfitsScreen() {
           </Text>
         </View>
       )}
-      <View style={styles.grid}>
+      <View style={[styles.grid, loading && styles.dim]}>
         {ideas?.map((idea, i) => (
           <FadeIn key={idea.items.map((x) => x.id).join('-')} index={i} style={[styles.cell, cell]}>
             <OutfitCard
@@ -213,4 +218,5 @@ const styles = StyleSheet.create({
   empty: { padding: 20, gap: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 },
   cell: { padding: 6 },
+  dim: { opacity: 0.5 },
 });

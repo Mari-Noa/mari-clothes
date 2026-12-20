@@ -62,6 +62,7 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
           value={form.email}
           onChangeText={set('email')}
           autoCapitalize="none"
+          autoCorrect={false}
           autoComplete="email"
           keyboardType="email-address"
         />
@@ -71,10 +72,19 @@ export function AuthScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
           onChangeText={set('password')}
           secureTextEntry
           autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+          returnKeyType={mode === 'login' ? 'go' : 'next'}
           onSubmitEditing={mode === 'login' ? submit : undefined}
         />
         {mode === 'signup' && (
-          <Field label="Invite code" value={form.invite_code} onChangeText={set('invite_code')} autoCapitalize="none" />
+          <Field
+            label="Invite code"
+            value={form.invite_code}
+            onChangeText={set('invite_code')}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="go"
+            onSubmitEditing={submit}
+          />
         )}
         {error && (
           <Text accessibilityRole="alert" style={{ color: c.danger }}>

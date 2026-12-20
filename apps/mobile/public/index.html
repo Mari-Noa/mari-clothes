@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Mari Clothes</title>
     <!-- These make "Add to Home Screen" open it like an app, without browser bars -->
     <link rel="manifest" href="/manifest.json" />
@@ -18,8 +18,28 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&family=Federo&family=Gilda+Display&family=Gloock&family=IBM+Plex+Mono:wght@400;600&family=Italiana&family=Jost:wght@300;400;500;600&family=Lilita+One&family=Lora:ital,wght@0,500;1,500;1,600&family=Montserrat:wght@400;600&family=Noto+Sans+JP:wght@500;900&family=Poppins:wght@400;500;600&family=Unbounded:wght@500;800&display=swap" />
     <style id="expo-reset">
       html, body { height: 100%; }
+      html {
+        -webkit-tap-highlight-color: transparent; /* no grey flash on tap: every control has its own press state */
+        -webkit-text-size-adjust: 100%; /* no font inflation when the phone turns sideways */
+        overscroll-behavior: none; /* no pull-to-refresh or page rubber band behind the app's own scrolling */
+      }
       body { overflow: hidden; }
-      #root { display: flex; height: 100%; flex: 1; }
+      /* viewport-fit=cover lets the page draw under the notch and home bar, so pad the app back out of them */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+        box-sizing: border-box;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+          env(safe-area-inset-left, 0px);
+      }
+      /* taps fire at once (no double-tap-zoom wait), and holding a control doesn't select its label */
+      [role='button'], [role='tab'], [role='checkbox'], [role='radio'], [role='imagebutton'], a {
+        touch-action: manipulation;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
     </style>
   </head>
   <body>
