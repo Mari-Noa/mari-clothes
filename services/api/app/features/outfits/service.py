@@ -1,6 +1,6 @@
 import random
 from collections.abc import Callable
-from datetime import date
+from datetime import date, timedelta
 
 from app.features.closet.models import Item
 from app.features.closet.schemas import ItemOut
@@ -8,11 +8,22 @@ from app.features.closet.service import to_out
 from app.features.outfits import suggest
 from app.features.outfits.models import Outfit
 from app.features.outfits.repository import OutfitRepository
-from app.features.outfits.schemas import OutfitIn, OutfitOut, OutfitPatch, SuggestionOut, TodayOut, WeatherOut
+from app.features.outfits.schemas import (
+    OutfitIn,
+    OutfitOut,
+    OutfitPatch,
+    PackingOut,
+    SuggestionOut,
+    TodayOut,
+    TripDayOut,
+    WeatherOut,
+)
 from app.features.users.models import User
 from app.features.users.service import AuthError
 from app.infra import weather
 from app.infra.metrics import SUGGESTIONS
+
+MAX_TRIP_DAYS = 14
 
 
 def slotted(item: Item, slot_of: dict[int, str]) -> ItemOut:
@@ -29,9 +40,10 @@ class OutfitService:
         rng: random.Random | None = None,
         today: date | None = None,
         forecast: Callable[[str], weather.Weather | None] = weather.today,
+        trip_forecast: Callable[[str, date, date], dict[date, weather.Weather] | None] = weather.trip,
     ):
         self.repo, self.rng, self.today = repo, rng or random.Random(), today or date.today()
-        self.forecast = forecast
+        self.forecast, self.trip_forecast = forecast, trip_forecast
 
     def _closet(self, user_id: int) -> tuple[list[Item], dict[int, str]]:
         """The user's items, and the outfit slot of each one that can be in an outfit."""
@@ -61,6 +73,35 @@ class OutfitService:
             ideas=self._ideas(*self._closet(user.id), request),
         )
 
+    def packing(self, user_id: int, city: str, start: date, end: date) -> PackingOut:
+        """An outfit for each day of a trip, for that day's forecast, and everything to pack, each piece once.
+
+        Each day picks, out of a few good ideas, the one that reuses the most of what's already packed,
+        so the suitcase stays small.
+        """
+        if end < start or (end - start).days >= MAX_TRIP_DAYS:
+            raise AuthError(422, f"A trip is 1 to {MAX_TRIP_DAYS} days, ending on or after it starts")
+        items, slot_of = self._closet(user_id)
+        forecast = self.trip_forecast(city, start, end) or {}
+        SUGGESTIONS.labels(kind="trip").inc()
+        days, packed = [], {}
+        for n in range((end - start).days + 1):
+            day = start + timedelta(days=n)
+            w = forecast.get(day)
+            request = suggest.Request(seasons=(suggest.season_of(day),), weather=w, count=3)
+            ideas = suggest.suggest(items, slot_of, request, self.rng)
+            outfit = max(ideas, key=lambda s: sum(i.id in packed for i in s.items), default=None)
+            outfit_items = outfit.items if outfit else []
+            packed |= {i.id: i for i in outfit_items}
+            weather_out = WeatherOut(**vars(w), feel=w.feel) if w else None
+            days.append(
+                TripDayOut(day=day, weather=weather_out, items=[slotted(i, slot_of) for i in outfit_items])
+            )
+        order = ["coat", "top", "dress", "bottom", "shoes", "bag", "jewelry"]
+        pack = sorted(packed.values(), key=lambda i: order.index(slot_of[i.id]))
+        place = next((w.city for w in forecast.values()), city.strip().title())
+        return PackingOut(city=place, days=days, pack=[slotted(i, slot_of) for i in pack])
+
     def suggestions(
         self, user_id: int, tag: str | None, item_id: int | None, count: int
     ) -> list[SuggestionOut]:
@@ -84,6 +125,7 @@ class OutfitService:
             name=outfit.name,
             favorite=outfit.favorite,
             items=[slotted(items[i], slot_of) for i in outfit.item_ids if i in items],
+            layout=outfit.layout,
         )
 
     def outfits(self, user_id: int) -> list[OutfitOut]:
@@ -96,7 +138,15 @@ class OutfitService:
         items = {i.id: i for i in closet}
         if any(i not in items for i in data.item_ids):
             raise AuthError(404, "Item not found")
-        outfit = Outfit(user_id=user_id, name=data.name.strip(), item_ids=list(dict.fromkeys(data.item_ids)))
+        if data.layout and not set(data.layout) <= set(data.item_ids):
+            raise AuthError(422, "The layout places an item that isn't in the outfit")
+        layout = {str(i): list(spot) for i, spot in data.layout.items()} if data.layout else None
+        outfit = Outfit(
+            user_id=user_id,
+            name=data.name.strip(),
+            item_ids=list(dict.fromkeys(data.item_ids)),
+            layout=layout,
+        )
         self.repo.add(outfit)
         self.repo.commit()
         return self._out(outfit, items, slot_of)

@@ -136,7 +136,10 @@ export function addItem(fields: ItemFields, photo: Photo | null, removeBackgroun
 }
 
 export type Suggestion = { items: Item[]; reason: string };
-export type Outfit = { id: number; name: string; favorite: boolean; items: Item[] };
+/** Where a piece sits on a hand-built outfit: x, y and width, as parts (0-1) of the board. */
+export type Spot = [number, number, number];
+export type Layout = Record<string, Spot>; // by item id
+export type Outfit = { id: number; name: string; favorite: boolean; items: Item[]; layout?: Layout | null };
 
 /** Outfit ideas: general, for an occasion (tag), or built around one item. */
 export function getSuggestions(options: { tag?: string; item_id?: number; count?: number } = {}) {
@@ -147,8 +150,8 @@ export function getSuggestions(options: { tag?: string; item_id?: number; count?
   return authed<Suggestion[]>(`/outfits/suggestions${query ? `?${query}` : ''}`);
 }
 export const getOutfits = () => authed<Outfit[]>('/outfits');
-export const saveOutfit = (items: Item[], name?: string) =>
-  authed<Outfit>('/outfits', 'POST', { item_ids: items.map((i) => i.id), ...(name ? { name } : {}) });
+export const saveOutfit = (items: Item[], name?: string, layout?: Layout) =>
+  authed<Outfit>('/outfits', 'POST', { item_ids: items.map((i) => i.id), ...(name ? { name } : {}), layout });
 export const updateOutfit = (id: number, changes: { name?: string; favorite?: boolean }) =>
   authed<Outfit>(`/outfits/${id}`, 'PATCH', changes);
 export const deleteOutfit = (id: number) => authed<void>(`/outfits/${id}`, 'DELETE');
@@ -185,6 +188,12 @@ export type Weather = { city: string; high: number; low: number; rain: number; s
 /** Outfit of the day: ideas for the weather in the profile's city (weather is null without a city). */
 export const getToday = (count = 3) =>
   authed<{ weather: Weather | null; ideas: Suggestion[] }>(`/outfits/today?count=${count}`);
+
+export type TripDay = { day: string; weather: Weather | null; items: Item[] };
+export type Packing = { city: string; days: TripDay[]; pack: Item[] };
+/** A packing list: an outfit per trip day for its forecast. An empty city means the one on the profile. */
+export const getPacking = (city: string, start: string, end: string) =>
+  authed<Packing>(`/outfits/packing?start=${start}&end=${end}${city ? `&city=${encodeURIComponent(city)}` : ''}`);
 
 // Morning outfit notifications (web push). Phones: Android in Chrome, iPhone only once added to the Home Screen.
 export const pushSupported = () =>

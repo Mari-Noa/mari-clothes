@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -5,9 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.features.closet.schemas import Tag
 from app.features.outfits.repository import OutfitRepository
-from app.features.outfits.schemas import OutfitIn, OutfitOut, OutfitPatch, SuggestionOut, TodayOut
+from app.features.outfits.schemas import OutfitIn, OutfitOut, OutfitPatch, PackingOut, SuggestionOut, TodayOut
 from app.features.outfits.service import OutfitService
 from app.features.users.routes import CurrentUser
+from app.features.users.service import AuthError
 from app.infra.db import get_db
 
 router = APIRouter()
@@ -36,6 +38,21 @@ def suggestions(
 def today(user: CurrentUser, service: Service, count: Annotated[int, Query(ge=1, le=10)] = 3) -> TodayOut:
     """Outfit of the day: ideas that suit the weather in the city on your profile."""
     return service.today_ideas(user, count)
+
+
+@router.get("/outfits/packing")
+def packing(
+    user: CurrentUser,
+    service: Service,
+    start: date,
+    end: date,
+    city: Annotated[str | None, Query(max_length=80)] = None,
+) -> PackingOut:
+    """A packing list for a trip: an outfit for each day's forecast in the city (your own city if none is given)."""
+    place = (city or user.city or "").strip()
+    if not place:
+        raise AuthError(422, "Which city? Add one to the trip or to your profile")
+    return service.packing(user.id, place, start, end)
 
 
 @router.get("/outfits")

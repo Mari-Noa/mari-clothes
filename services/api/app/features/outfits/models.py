@@ -18,4 +18,7 @@ class Outfit(Base):
     # move to an outfit_items table if outfits ever need queries like "every outfit with these jeans".
     item_ids: Mapped[list[int]] = mapped_column(JSON, default=list)
     favorite: Mapped[bool] = mapped_column(default=False)
+    # Where each piece sits when the owner built it by hand: {"<item id>": [x, y, size]}, all 0-1 of the board.
+    # Empty for outfits from the idea engine, which the app lays out by slot.
+    layout: Mapped[dict | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -6,6 +6,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Chip, ChipRow, Display, FadeIn, Field, Kicker, PressCard, swatches, Tag, Text, label } from '../../ui';
 import { ItemPhoto } from './ItemPhoto';
 import { pickPhotos } from './pickPhoto';
+import { UploadPanel, type Upload } from './UploadPanel';
 
 type Props = {
   title: string;
@@ -41,20 +42,28 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
   }, [items, filters]);
 
   // Many photos at once: one item per photo, named "New item" for now. The server cuts them out one by one.
-  const [uploading, setUploading] = useState<string | null>(null);
+  // The side panel follows each photo: uploading, then the server's photo and cut-out steps.
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const busy = uploads.some((u) => u.state === 'waiting' || u.state === 'uploading');
   const addMany = async () => {
     const photos = await pickPhotos();
     const section = sectionId ?? sections[0]?.id;
     if (!photos.length || !section) return;
-    try {
-      for (const [i, photo] of photos.entries()) {
-        setUploading(`Uploading ${i + 1} of ${photos.length}…`);
-        await addItem({ name: 'New item', section_id: section, brand: null, colors: [], seasons: [], tags: [] }, photo);
+    let list: Upload[] = photos.map((p) => ({ uri: p.uri, state: 'waiting' }));
+    const update = (i: number, change: Partial<Upload>) => {
+      list = list.map((u, n) => (n === i ? { ...u, ...change } : u));
+      setUploads(list);
+    };
+    setUploads(list);
+    for (const [i, photo] of photos.entries()) {
+      update(i, { state: 'uploading' });
+      try {
+        const fields = { name: 'New item', section_id: section, brand: null, colors: [], seasons: [], tags: [] };
+        update(i, { state: 'sent', item: await addItem(fields, photo) });
+      } catch {
+        update(i, { state: 'failed' }); // one bad photo doesn't stop the rest
       }
-      setUploading(null);
       getItems(filters).then(setItems, () => {});
-    } catch (e) {
-      setUploading((e as Error).message);
     }
   };
 
@@ -177,10 +186,10 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
           ))}
         </View>
       </ScrollView>
+      {uploads.length > 0 && <UploadPanel uploads={uploads} items={items ?? []} onClose={() => setUploads([])} />}
       <View style={styles.fab}>
-        {uploading && <Kicker style={[styles.uploading, { backgroundColor: c.surface }]}>{uploading}</Kicker>}
         <View style={styles.lift}>
-          <Button kind="soft" title="+ Many photos" onPress={addMany} disabled={Boolean(uploading?.endsWith('…'))} />
+          <Button kind="soft" title="+ Many photos" onPress={addMany} disabled={busy} />
         </View>
         <View style={styles.lift}>
           <Button title="+ Add" onPress={onAdd} />
@@ -208,5 +217,4 @@ const styles = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: 'rgba(0,0,0,0.12)' },
   fab: { position: 'absolute', right: 4, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
   lift: { boxShadow: '0px 8px 20px rgba(40, 30, 30, 0.18)', borderRadius: 999 },
-  uploading: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: 'hidden' },
 });

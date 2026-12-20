@@ -6,6 +6,7 @@ import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 log = logging.getLogger(__name__)
 
@@ -61,23 +62,51 @@ def _get(url: str, **params) -> dict:
 
 
 def _fetch(city: str) -> Weather | None:
+    days = _days(city, forecast_days=1)
+    return days[0][1] if days else None
+
+
+def _days(city: str, **when) -> list[tuple[date, Weather]]:
+    """One Weather per day; when is forecast_days=N, or start_date/end_date. Empty for an unknown city."""
     places = _get(GEOCODE, name=city, count=1).get("results")
     if not places:
-        return None
+        return []
     place = places[0]
-    day = _get(
+    daily = _get(
         FORECAST,
         latitude=place["latitude"],
         longitude=place["longitude"],
         daily="apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,weather_code",
         timezone="auto",
-        forecast_days=1,
+        **when,
     )["daily"]
-    code = day["weather_code"][0]
-    return Weather(
-        city=place["name"],
-        high=day["apparent_temperature_max"][0],
-        low=day["apparent_temperature_min"][0],
-        rain=day["precipitation_probability_max"][0] or 0,
-        sky=next(word for limit, word in SKIES if code <= limit),
-    )
+    return [
+        (
+            date.fromisoformat(day),
+            Weather(
+                city=place["name"],
+                high=daily["apparent_temperature_max"][i],
+                low=daily["apparent_temperature_min"][i],
+                rain=daily["precipitation_probability_max"][i] or 0,
+                sky=next(word for limit, word in SKIES if code <= limit),
+            ),
+        )
+        for i, (day, code) in enumerate(zip(daily["time"], daily["weather_code"], strict=True))
+        if daily["apparent_temperature_max"][i] is not None
+    ]
+
+
+FORECAST_DAYS = 16  # Open-Meteo forecasts this far ahead; later days fall back to the season
+
+
+def trip(city: str, start: date, end: date) -> dict[date, Weather] | None:
+    """The forecast for each trip day it can see. None when the city isn't found or Open-Meteo is down."""
+    last = min(end, date.today() + timedelta(days=FORECAST_DAYS - 1))
+    if last < start:
+        return {}  # the whole trip is too far away for a forecast
+    try:
+        days = _days(city.strip(), start_date=start.isoformat(), end_date=last.isoformat())
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        log.warning("no trip weather for %r", city, exc_info=True)
+        return None
+    return dict(days) or None

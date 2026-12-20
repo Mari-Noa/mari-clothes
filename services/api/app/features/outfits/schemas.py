@@ -1,3 +1,6 @@
+from datetime import date
+from typing import Annotated
+
 from pydantic import BaseModel, Field
 
 from app.features.closet.schemas import ItemOut
@@ -8,9 +11,15 @@ class SuggestionOut(BaseModel):
     reason: str
 
 
+Share = Annotated[float, Field(ge=0, le=1)]
+# x and y of the piece's top-left corner, and its width, as parts of the board's width and height.
+Spot = tuple[Share, Share, Annotated[float, Field(ge=0.1, le=1)]]
+
+
 class OutfitIn(BaseModel):
     name: str = Field("My outfit", min_length=1, max_length=80)
     item_ids: list[int] = Field(min_length=1, max_length=12)
+    layout: dict[int, Spot] | None = None  # from the outfit builder
 
 
 class OutfitPatch(BaseModel):
@@ -25,6 +34,7 @@ class OutfitOut(BaseModel):
     name: str
     favorite: bool
     items: list[ItemOut]
+    layout: dict[int, Spot] | None = None
 
 
 class WeatherOut(BaseModel):
@@ -39,3 +49,15 @@ class WeatherOut(BaseModel):
 class TodayOut(BaseModel):
     weather: WeatherOut | None  # None: no city on the profile, or no forecast right now
     ideas: list[SuggestionOut]
+
+
+class TripDayOut(BaseModel):
+    day: date
+    weather: WeatherOut | None  # None: too far ahead for a forecast, so the outfit follows the season
+    items: list[ItemOut]
+
+
+class PackingOut(BaseModel):
+    city: str
+    days: list[TripDayOut]
+    pack: list[ItemOut]  # every piece once, in outfit-slot order, so it reads like a packing list

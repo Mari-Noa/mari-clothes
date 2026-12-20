@@ -16,7 +16,9 @@ import {
 } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, Chip, ChipRow, Display, FadeIn, Kicker, Text, label, useToast } from '../../ui';
+import { OutfitBuilder } from './OutfitBuilder';
 import { OutfitCard } from './OutfitCard';
+import { PackingScreen } from './PackingScreen';
 
 export const SKY: Record<string, string> = {
   sunny: '☀️',
@@ -39,6 +41,7 @@ export function OutfitsScreen() {
   const [saved, setSaved] = useState<Outfit[]>([]);
   const [deleting, setDeleting] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState<'ideas' | 'build' | 'pack'>('ideas');
 
   const shuffle = useCallback(() => {
     setIdeas(null);
@@ -76,12 +79,20 @@ export function OutfitsScreen() {
   const c = theme.colors;
   const cell = { width: `${100 / (width > 900 ? 3 : width > 560 ? 2 : 1)}%` as const };
 
+  if (page === 'build')
+    return <OutfitBuilder onCancel={() => setPage('ideas')} onSaved={() => (setPage('ideas'), loadSaved())} />;
+  if (page === 'pack') return <PackingScreen onBack={() => setPage('ideas')} />;
+
   return (
     <ScrollView contentContainerStyle={styles.screen} showsVerticalScrollIndicator={false}>
       <FadeIn>
         <Kicker>Ideas from your closet</Kicker>
         <Display size={width > 500 ? 44 : 36}>Outfits</Display>
       </FadeIn>
+      <View style={styles.tools}>
+        <Button kind="soft" title="✎ Build your own" onPress={() => setPage('build')} />
+        <Button kind="soft" title="🧳 Pack for a trip" onPress={() => setPage('pack')} />
+      </View>
 
       <ChipRow>
         <Chip label="Any day" selected={!tag} onPress={() => setTag(undefined)} />
@@ -145,6 +156,7 @@ export function OutfitsScreen() {
             <FadeIn key={outfit.id} index={i} style={[styles.cell, cell]}>
               <OutfitCard
                 items={outfit.items}
+                layout={outfit.layout}
                 title={outfit.name}
                 subtitle={outfit.items.length === 0 ? 'Its items were deleted' : undefined}
                 actions={
@@ -183,6 +195,7 @@ const styles = StyleSheet.create({
   weather: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 18 },
   sky: { fontSize: 40 },
   grow: { flex: 1 },
+  tools: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   screen: { gap: 18, paddingBottom: 32 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   empty: { padding: 20, gap: 8 },

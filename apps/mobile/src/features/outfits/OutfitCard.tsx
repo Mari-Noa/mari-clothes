@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { type Item, type Slot } from '../../api/client';
+import { type Item, type Layout, type Slot } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Kicker, Text } from '../../ui';
 import { ItemPhoto } from '../closet/ItemPhoto';
@@ -13,16 +13,20 @@ const RIGHT: Partial<Record<Slot, number>> = { top: 2, dress: 5, bottom: 3 };
 const ORDER: Slot[] = ['coat', 'top', 'dress', 'bag', 'bottom', 'jewelry', 'shoes'];
 
 /** An outfit as a collage: cut-outs floating on a plain background, each piece in its usual spot. */
+export const BOARD_RATIO = 4 / 5; // width / height, shared with the outfit builder
+
 export function OutfitCard({
   items,
   title,
   subtitle,
   actions,
+  layout,
 }: {
   items: Item[];
   title: string;
   subtitle?: string;
   actions?: ReactNode;
+  layout?: Layout | null; // a hand-built outfit: every piece where its owner put it
 }) {
   const { theme } = useTheme();
   const c = theme.colors;
@@ -54,10 +58,24 @@ export function OutfitCard({
       style={[styles.card, { backgroundColor: c.surface, borderRadius: theme.radius }]}
       accessibilityLabel={`${title}: ${items.map((i) => i.name).join(', ')}`}
     >
-      <View style={styles.board}>
-        {left.length > 0 && <View style={styles.column}>{left.map(piece)}</View>}
-        {right.length > 0 && <View style={[styles.column, styles.main]}>{right.map((x, i) => piece(x, i + 3))}</View>}
-      </View>
+      {layout && items.every((i) => layout[i.id]) ? (
+        <View style={styles.free}>
+          {items.map((item) => {
+            const [x, y, size] = layout[item.id];
+            const box = { left: `${x * 100}%`, top: `${y * 100}%`, width: `${size * 100}%` } as const;
+            return (
+              <View key={item.id} style={[styles.spot, box]}>
+                <ItemPhoto item={item} />
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        <View style={styles.board}>
+          {left.length > 0 && <View style={styles.column}>{left.map(piece)}</View>}
+          {right.length > 0 && <View style={[styles.column, styles.main]}>{right.map((x, i) => piece(x, i + 3))}</View>}
+        </View>
+      )}
       <View style={styles.text}>
         <Text style={styles.title}>{title}</Text>
         {subtitle && <Kicker>{subtitle}</Kicker>}
@@ -72,7 +90,9 @@ export function OutfitCard({
 
 const styles = StyleSheet.create({
   card: { overflow: 'hidden', boxShadow: '0px 4px 16px rgba(40, 30, 30, 0.07)' },
-  board: { flexDirection: 'row', gap: 6, padding: 10, aspectRatio: 4 / 5 },
+  board: { flexDirection: 'row', gap: 6, padding: 10, aspectRatio: BOARD_RATIO },
+  free: { aspectRatio: BOARD_RATIO, overflow: 'hidden' },
+  spot: { position: 'absolute', aspectRatio: 1 },
   column: { flex: 1, gap: 6 },
   main: { flex: 1.15 },
   piece: { minHeight: 0 },

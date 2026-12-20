@@ -169,6 +169,7 @@ def test_open_meteo_answers_are_read_right(monkeypatch):
         weather.GEOCODE: {"results": [{"name": "Tel Aviv", "latitude": 32.08, "longitude": 34.78}]},
         weather.FORECAST: {
             "daily": {
+                "time": ["2026-12-20"],
                 "apparent_temperature_max": [19.4],
                 "apparent_temperature_min": [11.2],
                 "precipitation_probability_max": [70],
@@ -180,3 +181,59 @@ def test_open_meteo_answers_are_read_right(monkeypatch):
     assert weather._fetch("tel aviv") == Weather("Tel Aviv", 19.4, 11.2, 70, "rainy")
     answers[weather.GEOCODE] = {}  # a city Open-Meteo doesn't know
     assert weather._fetch("Atlantis") is None
+
+
+def test_packing_list_for_a_trip(client, monkeypatch):
+    start = date.today()
+    hot = Weather("Rome", 30, 22, 10, "sunny")
+    # Open-Meteo knows the first two days; the third is "too far ahead", so it follows the season.
+    monkeypatch.setattr(
+        weather, "_days", lambda city, **when: [(start, hot), (date.fromordinal(start.toordinal() + 1), hot)]
+    )
+    headers = auth(signup(client).json())
+    add_item(client, headers, name="Tee", section_id=TOPS, colors=["white"], tags=[], seasons=["summer"])
+    add_item(
+        client, headers, name="Shorts", section_id=BOTTOMS, colors=["beige"], tags=[], seasons=["summer"]
+    )
+    add_item(client, headers, name="Sneakers", section_id=SHOES, colors=["white"], tags=[], seasons=[])
+    add_item(client, headers, name="Parka", section_id=COATS, colors=["black"], tags=[], seasons=["winter"])
+    end = date.fromordinal(start.toordinal() + 2)
+
+    trip = client.get(f"/outfits/packing?city=rome&start={start}&end={end}", headers=headers).json()
+    assert trip["city"] == "Rome" and len(trip["days"]) == 3
+    assert trip["days"][0]["weather"]["feel"] == "hot" and trip["days"][2]["weather"] is None
+    assert {i["name"] for i in trip["days"][0]["items"]} == {"Tee", "Shorts", "Sneakers"}  # no parka at 30°
+    names = [i["name"] for i in trip["pack"]]
+    assert len(names) == len(set(names)) and names[:2] == ["Tee", "Shorts"]  # each piece once, tops first
+
+    too_long = f"/outfits/packing?city=rome&start={start}&end={date.fromordinal(start.toordinal() + 20)}"
+    assert client.get(too_long, headers=headers).status_code == 422
+    no_city = client.get(f"/outfits/packing?start={start}&end={end}", headers=headers)
+    assert no_city.status_code == 422  # no city given and none on the profile
+
+
+def test_built_outfits_keep_their_layout(client):
+    headers = auth(signup(client).json())
+    tee = add_item(client, headers, name="Tee", section_id=TOPS).json()
+    jeans = add_item(client, headers, name="Jeans", section_id=BOTTOMS).json()
+    layout = {str(tee["id"]): [0.1, 0.05, 0.5], str(jeans["id"]): [0.3, 0.4, 0.6]}
+    outfit = client.post(
+        "/outfits", headers=headers, json={"item_ids": [tee["id"], jeans["id"]], "layout": layout}
+    )
+    assert outfit.status_code == 201 and outfit.json()["layout"] == layout
+    assert client.get("/outfits", headers=headers).json()[0]["layout"] == layout
+
+    off_board = {str(tee["id"]): [1.5, 0, 0.5]}
+    assert (
+        client.post(
+            "/outfits", headers=headers, json={"item_ids": [tee["id"]], "layout": off_board}
+        ).status_code
+        == 422
+    )
+    stranger = {"999": [0, 0, 0.5]}
+    assert (
+        client.post(
+            "/outfits", headers=headers, json={"item_ids": [tee["id"]], "layout": stranger}
+        ).status_code
+        == 422
+    )
