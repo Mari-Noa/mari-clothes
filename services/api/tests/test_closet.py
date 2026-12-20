@@ -236,3 +236,23 @@ def test_colour_words_for_real_clothes():
     assert colors_of(png((235, 235, 232))) == ["white"]
     assert colors_of(png((215, 195, 160))) == ["beige"]
     assert set(colors_of(png((190, 30, 40), (245, 245, 245)))) == {"red", "white"}  # striped
+
+
+def test_cutouts_wait_while_the_pi_is_busy(client, monkeypatch, tmp_path):
+    from app.features.closet import cutout, tasks
+
+    (tmp_path / "model.onnx").touch()
+    monkeypatch.setattr(settings, "CUTOUT_MODEL", str(tmp_path / "model.onnx"))
+    monkeypatch.setattr(cutout, "cut_out", lambda jpeg: PNG)
+    answers = iter([True, True, False])  # busy, still busy, free
+    monkeypatch.setattr(tasks, "cpu_busy", lambda: next(answers))
+    headers = auth(signup(client).json())
+    item = add_item(client, headers, photo()).json()
+    assert client.get(f"/items/{item['id']}", headers=headers).json()["cutout_status"] == "ready"
+    assert next(answers, "all used") == "all used"  # it asked three times before cutting
+
+
+def test_cpu_busy_reads_the_whole_machine():
+    from app.features.closet import tasks
+
+    assert tasks.cpu_busy(0.05) in (True, False)

@@ -7,6 +7,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import settings
+from app.features.closet import tasks
 from app.infra import db
 from app.infra.storage import get_storage
 from app.main import create_app
@@ -24,6 +25,7 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setattr(db, "SessionLocal", sessionmaker(engine, expire_on_commit=False))
     monkeypatch.setattr(settings, "PHOTO_DIR", str(tmp_path))
     monkeypatch.setattr(settings, "CUTOUT_MODEL", str(tmp_path / "no-model.onnx"))  # cut-out tests opt in
+    monkeypatch.setattr(tasks, "cpu_busy", lambda: False)  # the busy-Pi wait has its own test
     get_storage.cache_clear()
     yield TestClient(create_app())
     get_storage.cache_clear()

@@ -1,5 +1,6 @@
 import logging
 import os
+import time
 
 from app import settings
 from app.features.closet import colors, cutout, photos
@@ -41,9 +42,37 @@ def process_photo(item_id: int) -> None:
         make_cutout.delay(item_id)  # its own job, so a slow or failed cut-out never holds up the photo
 
 
-@celery_app.task(max_retries=3, default_retry_delay=30)
-def make_cutout(item_id: int) -> None:
-    """Remove the background from the full photo and save it as a see-through PNG next to the JPEGs."""
+BUSY = 0.7  # above 70% CPU on the Pi, a cut-out waits its turn
+WAIT_SECONDS = 30
+MAX_WAITS = 120  # after an hour of waiting, run anyway, so a photo is never stuck forever
+
+
+def cpu_busy(sample: float = 0.5) -> bool:
+    """How hard the whole Pi is working right now, from /proc/stat (a container sees the host's numbers)."""
+
+    def ticks() -> tuple[int, int]:
+        with open("/proc/stat") as f:
+            values = [int(v) for v in f.readline().split()[1:]]
+        return sum(values), values[3] + values[4]  # all time, and idle + waiting for the disk
+
+    try:
+        total, idle = ticks()
+        time.sleep(sample)
+        total2, idle2 = ticks()
+    except OSError:
+        return False  # not Linux (a Mac while developing): never wait
+    return 1 - (idle2 - idle) / max(total2 - total, 1) > BUSY
+
+
+@celery_app.task(bind=True, max_retries=MAX_WAITS)
+def make_cutout(self, item_id: int) -> None:
+    """Remove the background from the full photo and save it as a see-through PNG next to the JPEGs.
+
+    One worker does one photo at a time, so many uploads simply queue up. And when the Pi is busy with something
+    else, the photo goes back in the queue for 30 seconds instead of slowing everything down.
+    """
+    if self.request.retries < MAX_WAITS and cpu_busy():
+        raise self.retry(countdown=WAIT_SECONDS)
     # shortcut: cut-out PNGs (~40 KB each) are not counted in photo_bytes; add them if the storage panel drifts.
     storage = get_storage()
     with db.SessionLocal() as session:
