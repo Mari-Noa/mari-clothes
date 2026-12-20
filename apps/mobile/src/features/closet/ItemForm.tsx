@@ -83,8 +83,9 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel 
 
   function pickMode(next: typeof mode) {
     setMode(next);
-    // Editing an item: "by hand" opens the editor right away, on the AI's cut-out (made first if there is none).
-    if (item && next === 'hand') brush(item.cutout_url ? Promise.resolve(item) : removeBackground(item.id));
+    // Editing an item: "by hand" opens the editor right away, on the AI's cut-out. With no cut-out yet, or one
+    // from before outlines were saved (so the editor can't show what the AI removed), the AI makes it again first.
+    if (item && next === 'hand') brush(hasOutline(item).then((yes) => (yes ? item : removeBackground(item.id))));
   }
 
   async function save() {
@@ -291,3 +292,12 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   bar: { gap: 8, paddingTop: 12, paddingBottom: 8 },
 });
+
+/** Whether the AI's outline of this cut-out was saved (cut-outs made before Dec 20 have none). */
+async function hasOutline(item: Item) {
+  if (!item.cutout_url || !item.mask_url) return false;
+  return fetch(photoSrc(item.mask_url)).then(
+    (r) => r.ok,
+    () => false,
+  );
+}
