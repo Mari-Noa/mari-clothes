@@ -6,6 +6,14 @@ export type Release = { version: string; date?: string; changes: string[] };
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.22',
+    date: '2026-12-20',
+    changes: [
+      '9 new whole-look themes: their own fonts, card shapes and buttons, not just colours',
+      'Photo themes: a picture banner on the home page, or the picture behind every screen (Me → Theme)',
+    ],
+  },
+  {
     version: '1.21',
     date: '2026-12-20',
     changes: [

@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 
 import { getMe, logout, type User } from './src/api/client';
 import { AdminScreen } from './src/features/admin/AdminScreen';
@@ -23,7 +23,7 @@ const TABS: Record<Tab, string> = {
 };
 
 function Root() {
-  const { theme, setThemeName } = useTheme();
+  const { theme, setThemeName, setPhotoMode, backdrop } = useTheme();
   // undefined = still checking for a saved login, null = logged out
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [tab, setTab] = useState<Tab>('closet');
@@ -36,11 +36,23 @@ function Root() {
   // The theme lives on the profile, so it follows the user to every device.
   useEffect(() => {
     if (user && user.theme in themes) setThemeName(user.theme as ThemeName);
-  }, [user, setThemeName]);
+    if (user) setPhotoMode(user.photo_mode ?? 'banner');
+  }, [user, setThemeName, setPhotoMode]);
 
   const c = theme.colors;
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: c.background }]}>
+      {backdrop && theme.photo && (
+        <>
+          <Image
+            source={theme.photo}
+            resizeMode="cover"
+            style={StyleSheet.absoluteFill}
+            accessibilityIgnoresInvertColors
+          />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: `${c.background}66` }]} />
+        </>
+      )}
       {user === undefined && <ActivityIndicator style={styles.grow} color={c.accent} />}
       {user === null && (
         <View style={[styles.grow, styles.center]}>
@@ -78,7 +90,7 @@ function Root() {
           </View>
         </View>
       )}
-      <StatusBar style="dark" />
+      <StatusBar style={theme.dark ? 'light' : 'dark'} />
     </SafeAreaView>
   );
 }

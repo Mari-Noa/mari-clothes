@@ -67,8 +67,8 @@ class UserService:
 
     def update_profile(self, user: User, data: ProfileIn) -> User:
         for field, value in data.model_dump(exclude_unset=True).items():
-            if field == "name" and value is None:
-                continue  # a name can't be removed, only changed
+            if field in ("name", "photo_mode") and value is None:
+                continue  # these can't be removed, only changed
             setattr(user, field, value.strip() if isinstance(value, str) else value)
         self.repo.commit()
         return user

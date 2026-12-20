@@ -19,6 +19,7 @@ def test_signup_then_see_my_profile(client):
         "name": "Noa",
         "city": None,
         "theme": "blush",
+        "photo_mode": "banner",
         "morning_at": "07:30",
         "time_zone": "Asia/Jerusalem",
         "is_admin": False,
@@ -70,6 +71,17 @@ def test_update_profile_changes_only_what_was_sent(client):
     me = client.patch("/me", headers=headers, json={"city": "Tel Aviv", "theme": "sage"}).json()
     assert (me["name"], me["city"], me["theme"]) == ("Noa", "Tel Aviv", "sage")
     assert client.patch("/me", headers=headers, json={"theme": "pink"}).status_code == 422
+
+
+def test_photo_theme_can_fill_the_background(client):
+    headers = auth(signup(client).json())
+    assert client.get("/me", headers=headers).json()["photo_mode"] == "banner"
+    me = client.patch("/me", headers=headers, json={"theme": "tokyo", "photo_mode": "background"}).json()
+    assert (me["theme"], me["photo_mode"]) == ("tokyo", "background")
+    assert (
+        client.patch("/me", headers=headers, json={"photo_mode": None}).json()["photo_mode"] == "background"
+    )
+    assert client.patch("/me", headers=headers, json={"photo_mode": "tiled"}).status_code == 422
 
 
 def test_users_only_see_themselves(client):

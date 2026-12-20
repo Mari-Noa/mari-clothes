@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { updateMe, type User } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { themes, type ThemeName } from '../../theme/themes';
-import { Button, Display, FadeIn, Field, Kicker, Text, useToast } from '../../ui';
+import { Button, Chip, ChipRow, Display, FadeIn, Field, Kicker, Text, useToast } from '../../ui';
 import { MorningCard } from './MorningCard';
 
 const names = Object.keys(themes) as ThemeName[];
@@ -19,7 +19,7 @@ export function ProfileScreen({
   onChange: (u: User) => void;
   onLogout: () => void;
 }) {
-  const { theme, themeName, setThemeName } = useTheme();
+  const { theme, themeName, setThemeName, photoMode, setPhotoMode } = useTheme();
   const toast = useToast();
   const [name, setName] = useState(user.name);
   const [city, setCity] = useState(user.city ?? '');
@@ -27,19 +27,20 @@ export function ProfileScreen({
   const c = theme.colors;
 
   // Leaving without saving puts the saved theme back.
-  const saved = useRef(user.theme);
-  saved.current = user.theme;
+  const saved = useRef(user);
+  saved.current = user;
   useEffect(
     () => () => {
-      if (saved.current in themes) setThemeName(saved.current as ThemeName);
+      if (saved.current.theme in themes) setThemeName(saved.current.theme as ThemeName);
+      setPhotoMode(saved.current.photo_mode ?? 'banner');
     },
-    [setThemeName],
+    [setThemeName, setPhotoMode],
   );
 
   async function save() {
     setError(null);
     try {
-      onChange(await updateMe({ name, city: city.trim() || null, theme: themeName }));
+      onChange(await updateMe({ name, city: city.trim() || null, theme: themeName, photo_mode: photoMode }));
       toast('Saved');
     } catch (e) {
       setError((e as Error).message);
@@ -80,6 +81,14 @@ export function ProfileScreen({
                     },
                   ]}
                 >
+                  {t.photo && (
+                    <Image
+                      source={t.photo}
+                      resizeMode="cover"
+                      style={[styles.thumb, { borderRadius: Math.min(t.radius, 12) }]}
+                      accessibilityIgnoresInvertColors
+                    />
+                  )}
                   <View style={styles.swatches}>
                     {t.colors.tiles.slice(0, 4).map((tile) => (
                       <View key={tile} style={[styles.swatch, { backgroundColor: tile }]} />
@@ -97,6 +106,19 @@ export function ProfileScreen({
             );
           })}
         </View>
+        {theme.photo && (
+          <View style={styles.block}>
+            <Kicker>Show the photo as</Kicker>
+            <ChipRow wrap>
+              <Chip label="Home banner" selected={photoMode === 'banner'} onPress={() => setPhotoMode('banner')} />
+              <Chip
+                label="Background everywhere"
+                selected={photoMode === 'background'}
+                onPress={() => setPhotoMode('background')}
+              />
+            </ChipRow>
+          </View>
+        )}
       </View>
 
       <View style={styles.block}>
@@ -129,4 +151,5 @@ const styles = StyleSheet.create({
   swatches: { flexDirection: 'row', gap: 4 },
   swatch: { width: 22, height: 22, borderRadius: 11 },
   themeName: { fontSize: 20, fontWeight: '600' },
+  thumb: { width: '100%', height: 64 },
 });

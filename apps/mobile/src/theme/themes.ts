@@ -1,4 +1,7 @@
-import { Platform } from 'react-native';
+import type { ImageSourcePropType, ViewStyle } from 'react-native';
+
+import { font } from './font';
+import { moreThemes } from './moreThemes';
 
 // Every screen reads colours and fonts from here. The names match the API's theme choices.
 export type Theme = {
@@ -16,17 +19,17 @@ export type Theme = {
   };
   radius: number;
   fonts: { display?: string; body?: string };
+  // The extras below make a whole look, not just colours. All optional.
+  card?: ViewStyle; // borders and shadows on cards
+  buttonRadius?: number; // 999 (pills) when not set
+  upperLabels?: boolean; // small labels in CAPITALS
+  upperButtons?: boolean;
+  dark?: boolean; // light status bar text
+  photo?: ImageSourcePropType; // the home banner, or the backdrop behind every screen
+  photoSide?: boolean; // banner photo on the right half instead of under the title
 };
 
-// Web loads these from Google Fonts (public/index.html); phones fall back to the system fonts.
-const font = (web: string, fallback: 'serif' | 'sans') =>
-  Platform.select({
-    web: `"${web}", ${fallback === 'serif' ? 'Georgia, serif' : 'system-ui, sans-serif'}`,
-    ios: fallback === 'serif' ? 'Georgia' : undefined,
-    android: fallback === 'serif' ? 'serif' : undefined,
-  });
-
-export const themes = {
+const baseThemes = {
   blush: {
     name: 'Blush',
     colors: {
@@ -93,4 +96,6 @@ export const themes = {
   },
 } satisfies Record<string, Theme>;
 
-export type ThemeName = keyof typeof themes;
+export type ThemeName = keyof typeof baseThemes | keyof typeof moreThemes;
+
+export const themes: Record<ThemeName, Theme> = { ...baseThemes, ...moreThemes };

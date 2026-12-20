@@ -3,7 +3,23 @@ from zoneinfo import available_timezones
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-ThemeName = Literal["blush", "sage", "lavender", "latte"]
+ThemeName = Literal[
+    "blush",
+    "sage",
+    "lavender",
+    "latte",
+    "aloha",
+    "hotcore",
+    "rouge",
+    "chrome",
+    "tokyo",
+    "mono",
+    "garden",
+    "desktop",
+    "collage",
+]
+# Where a theme's picture goes: a banner on the home page, or behind every screen.
+PhotoMode = Literal["banner", "background"]
 
 
 class SignupIn(BaseModel):
@@ -36,6 +52,7 @@ class UserOut(BaseModel):
     name: str
     city: str | None
     theme: ThemeName
+    photo_mode: PhotoMode = "banner"
     morning_at: str = "07:30"
     time_zone: str = "Asia/Jerusalem"
     is_admin: bool = False
@@ -47,6 +64,7 @@ class ProfileIn(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=80)
     city: str | None = Field(None, max_length=80)
     theme: ThemeName | None = None
+    photo_mode: PhotoMode | None = None
     # A quarter hour, like 07:15: the notification job runs every 15 minutes.
     morning_at: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):(00|15|30|45)$")
     time_zone: str | None = Field(None, max_length=60)

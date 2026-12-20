@@ -16,6 +16,7 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(80))
     city: Mapped[str | None] = mapped_column(String(80))
     theme: Mapped[str] = mapped_column(String(20), default="blush")
+    photo_mode: Mapped[str] = mapped_column(String(10), default="banner", server_default="banner")
     # The morning outfit notification: when, in the user's own time zone.
     morning_at: Mapped[str] = mapped_column(String(5), default="07:30", server_default="07:30")
     time_zone: Mapped[str] = mapped_column(

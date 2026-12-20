@@ -81,7 +81,14 @@ export function Display({
 export function Kicker({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
   const { theme } = useTheme();
   return (
-    <RNText style={[styles.kicker, { color: theme.colors.muted, fontFamily: theme.fonts.body }, style]}>
+    <RNText
+      style={[
+        styles.kicker,
+        { color: theme.colors.muted, fontFamily: theme.fonts.body },
+        theme.upperLabels && styles.upper,
+        style,
+      ]}
+    >
       {children}
     </RNText>
   );
@@ -144,6 +151,7 @@ export function PressCard({
           transform: [{ translateY: hovered && !pressed ? -3 : 0 }, { scale: pressed ? 0.97 : 1 }],
         },
         softShadow(hovered ? 3 : 1),
+        theme.card,
         style,
       ]}
     >
@@ -190,12 +198,21 @@ export function Button({
         styles.button,
         {
           backgroundColor: look.bg,
+          borderRadius: theme.buttonRadius ?? 999,
           opacity: disabled ? 0.45 : hovered && kind !== 'quiet' ? 0.9 : 1,
           transform: [{ scale: pressed ? 0.97 : 1 }],
         },
       ]}
     >
-      <RNText style={[styles.buttonText, { color: look.fg, fontFamily: theme.fonts.body }]}>{title}</RNText>
+      <RNText
+        style={[
+          styles.buttonText,
+          { color: look.fg, fontFamily: theme.fonts.body },
+          theme.upperButtons && styles.upper,
+        ]}
+      >
+        {title}
+      </RNText>
     </Pressable>
   );
 }
@@ -362,6 +379,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   display: { fontWeight: '600' },
   kicker: { fontSize: 13 },
+  upper: { textTransform: 'uppercase', letterSpacing: 1.2 },
   tag: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   tagText: { fontSize: 12, fontWeight: '600' },
   card: { padding: 14, overflow: 'hidden' },

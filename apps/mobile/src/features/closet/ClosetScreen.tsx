@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
   addSection,
@@ -47,7 +47,7 @@ export function ClosetScreen({ userName }: { userName: string }) {
     getToday(3).then(setToday, () => {}); // the home page works without it
   }, []);
   const idea = today?.ideas.length ? today.ideas[pick % today.ideas.length] : null;
-  const { theme } = useTheme();
+  const { theme, backdrop } = useTheme();
   const toast = useToast();
   const { width } = useWindowDimensions();
   const [page, setPage] = useState<Page>({ name: 'sections' });
@@ -159,7 +159,29 @@ export function ClosetScreen({ userName }: { userName: string }) {
 
   return (
     <ScrollView contentContainerStyle={styles.screen} showsVerticalScrollIndicator={false}>
-      <FadeIn>
+      <FadeIn
+        style={
+          theme.photo && !backdrop
+            ? [
+                styles.banner,
+                { borderRadius: theme.radius, backgroundColor: c.background },
+                theme.photoSide && styles.bannerSide,
+              ]
+            : undefined
+        }
+      >
+        {theme.photo && !backdrop && (
+          <>
+            <Image
+              source={theme.photo}
+              resizeMode="cover"
+              style={theme.photoSide ? styles.bannerPhotoSide : StyleSheet.absoluteFill}
+              accessibilityIgnoresInvertColors
+            />
+            {/* fades the photo into the page colour behind the words, so they stay readable */}
+            {!theme.photoSide && <View style={[StyleSheet.absoluteFill, veil(c.background)]} />}
+          </>
+        )}
         <Kicker>
           {greeting()}, {userName}
         </Kicker>
@@ -335,7 +357,15 @@ export function ClosetScreen({ userName }: { userName: string }) {
   );
 }
 
+const veil = (color: string) =>
+  Platform.OS === 'web'
+    ? ({ backgroundImage: `linear-gradient(90deg, ${color}F2 0%, ${color}C0 42%, ${color}00 78%)` } as object)
+    : { backgroundColor: `${color}99` };
+
 const styles = StyleSheet.create({
+  banner: { minHeight: 180, padding: 18, justifyContent: 'flex-end', overflow: 'hidden' },
+  bannerSide: { paddingRight: '50%' },
+  bannerPhotoSide: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '46%' },
   weather: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
   sky: { fontSize: 34 },
   weatherText: { flex: 1, gap: 2 },
