@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.security import read_access_token
 from app.features.users.models import User
 from app.features.users.repository import UserRepository
-from app.features.users.schemas import LoginIn, ProfileIn, RefreshIn, SignupIn, Tokens, UserOut
+from app.features.users.schemas import InviteOut, LoginIn, ProfileIn, RefreshIn, SignupIn, Tokens, UserOut
 from app.features.users.service import UserService
 from app.infra.db import get_db
 
@@ -54,6 +54,17 @@ def refresh(data: RefreshIn, service: Service) -> Tokens:
 def logout(data: RefreshIn, service: Service) -> Response:
     service.logout(data.refresh_token)
     return Response(status_code=204)
+
+
+@router.get("/invites")
+def invites(user: CurrentUser, service: Service) -> list[InviteOut]:
+    """Your invite codes, newest first. Each lets one friend sign up."""
+    return service.invites(user)
+
+
+@router.post("/invites", status_code=201)
+def make_invite(user: CurrentUser, service: Service) -> InviteOut:
+    return service.make_invite(user)
 
 
 @router.get("/me")

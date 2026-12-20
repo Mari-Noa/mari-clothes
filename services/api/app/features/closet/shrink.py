@@ -1,4 +1,5 @@
-"""One-time: turn the old PNG cut-outs into WebP (about 10x smaller). Safe to run twice.
+"""One-time: turn the old PNG cut-outs into WebP (about 10x smaller), and count every cut-out's size
+for the storage panel. Safe to run twice.
 
 On the Pi:  kubectl -n mari-clothes exec deploy/worker -- python -m app.features.closet.shrink
 """
@@ -21,16 +22,26 @@ def shrink() -> tuple[int, int]:
     with db.SessionLocal() as session:
         for item in session.scalars(select(Item).where(Item.cutout_status == "ready")):
             old = photos.old_cutout_key(item.user_id, item.id)
-            try:
-                png = storage.load(old)
-            except Exception:  # noqa: BLE001, S112 - "not found" is a different error in the folder and in Garage
-                continue  # already WebP
-            with Image.open(BytesIO(png)) as img:
-                webp = to_webp(img.convert("RGBA"))
-            storage.save(photos.photo_key(item.user_id, item.id, "cutout"), webp)
-            storage.delete(old)  # only after the new one is saved, so nothing is ever lost
-            count, saved = count + 1, saved + len(png) - len(webp)
+            webp = _load(storage, photos.photo_key(item.user_id, item.id, "cutout"))
+            png = _load(storage, old)
+            if png:
+                with Image.open(BytesIO(png)) as img:
+                    webp = to_webp(img.convert("RGBA"))
+                storage.save(photos.photo_key(item.user_id, item.id, "cutout"), webp)
+                storage.delete(old)  # only after the new one is saved, so nothing is ever lost
+                count, saved = count + 1, saved + len(png) - len(webp)
+            if not item.cutout_bytes:  # made before cut-outs were counted
+                outline = _load(storage, photos.photo_key(item.user_id, item.id, "mask"))
+                item.cutout_bytes = len(webp or b"") + len(outline or b"")
+        session.commit()
     return count, saved
+
+
+def _load(storage, key: str) -> bytes | None:
+    try:
+        return storage.load(key)
+    except Exception:  # noqa: BLE001 - "not found" is a different error in the folder and in Garage
+        return None
 
 
 if __name__ == "__main__":

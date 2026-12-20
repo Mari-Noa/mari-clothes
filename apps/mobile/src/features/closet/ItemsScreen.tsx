@@ -29,6 +29,9 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
   const [filters, setFilters] = useState<ItemFilters>({ section_id: sectionId });
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Draw a page of cards at a time and the next page as you scroll near the end, so a big closet stays quick.
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => setShown(PAGE), [filters]);
 
   useEffect(() => {
     const timer = setTimeout(() => getItems(filters).then(setItems, (e: Error) => setError(e.message)), 250);
@@ -83,7 +86,8 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
   const cols = width > 900 ? 4 : width > 600 ? 3 : 2;
   const sectionName = (id: number) => sections.find((s) => s.id === id)?.name;
   // Deal the items into columns one by one, like laying photos on a table.
-  const columns = Array.from({ length: cols }, (_, col) => (items ?? []).filter((_, i) => i % cols === col));
+  const visible = (items ?? []).slice(0, shown);
+  const columns = Array.from({ length: cols }, (_, col) => visible.filter((_, i) => i % cols === col));
 
   const card = (item: Item) => {
     const i = items!.indexOf(item);
@@ -135,8 +139,15 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
 
   return (
     <View style={styles.screen}>
-      {/* shortcut: renders every item at once, switch to a virtualised list when a closet passes a few hundred items */}
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={200}
+        onScroll={({ nativeEvent: e }) => {
+          const nearEnd = e.contentOffset.y + e.layoutMeasurement.height > e.contentSize.height - 800;
+          if (nearEnd && items && shown < items.length) setShown(shown + PAGE);
+        }}
+      >
         <View style={styles.back}>
           <Button quiet title="← Closet" onPress={onBack} />
         </View>
@@ -208,6 +219,8 @@ export function ItemsScreen({ title, sectionId, sections, options, onOpen, onAdd
     </View>
   );
 }
+
+const PAGE = 40;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },

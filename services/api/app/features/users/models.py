@@ -16,6 +16,11 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(80))
     city: Mapped[str | None] = mapped_column(String(80))
     theme: Mapped[str] = mapped_column(String(20), default="blush")
+    # The morning outfit notification: when, in the user's own time zone.
+    morning_at: Mapped[str] = mapped_column(String(5), default="07:30", server_default="07:30")
+    time_zone: Mapped[str] = mapped_column(
+        String(60), default="Asia/Jerusalem", server_default="Asia/Jerusalem"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     @property
@@ -30,3 +35,15 @@ class RefreshToken(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[int]  # unix seconds: compares the same way in Postgres and SQLite
+
+
+class Invite(Base):
+    """A one-time code a member made for a friend. The codes in INVITE_CODES still work too, for the first people."""
+
+    __tablename__ = "invites"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(16), unique=True)
+    made_by: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    used_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

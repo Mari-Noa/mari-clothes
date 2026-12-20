@@ -1,6 +1,7 @@
 from typing import Literal
+from zoneinfo import available_timezones
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 ThemeName = Literal["blush", "sage", "lavender", "latte"]
 
@@ -35,6 +36,8 @@ class UserOut(BaseModel):
     name: str
     city: str | None
     theme: ThemeName
+    morning_at: str = "07:30"
+    time_zone: str = "Asia/Jerusalem"
     is_admin: bool = False
 
 
@@ -44,3 +47,20 @@ class ProfileIn(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=80)
     city: str | None = Field(None, max_length=80)
     theme: ThemeName | None = None
+    # A quarter hour, like 07:15: the notification job runs every 15 minutes.
+    morning_at: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):(00|15|30|45)$")
+    time_zone: str | None = Field(None, max_length=60)
+
+    @field_validator("time_zone")
+    @classmethod
+    def known_zone(cls, zone: str | None) -> str | None:
+        if zone is not None and zone not in available_timezones():
+            raise ValueError("Unknown time zone")
+        return zone
+
+
+class InviteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    used: bool

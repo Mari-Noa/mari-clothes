@@ -19,6 +19,8 @@ def test_signup_then_see_my_profile(client):
         "name": "Noa",
         "city": None,
         "theme": "blush",
+        "morning_at": "07:30",
+        "time_zone": "Asia/Jerusalem",
         "is_admin": False,
     }
 
@@ -75,3 +77,20 @@ def test_users_only_see_themselves(client):
     dana = auth(signup(client, email="dana@example.com", name="Dana").json())
     assert client.get("/me", headers=noa).json()["name"] == "Noa"
     assert client.get("/me", headers=dana).json()["name"] == "Dana"
+
+
+def test_friends_invite_friends(client):
+    noa = auth(signup(client).json())
+    code = client.post("/invites", headers=noa).json()
+    assert len(code["code"]) == 8 and code["used"] is False
+
+    # The friend signs up with it (any case), once.
+    dana = signup(client, email="dana@example.com", invite_code=code["code"].lower())
+    assert dana.status_code == 201
+    assert signup(client, email="eli@example.com", invite_code=code["code"]).status_code == 403
+    assert client.get("/invites", headers=noa).json() == [{"code": code["code"], "used": True}]
+
+    # At most 5 unused codes at a time.
+    for _ in range(5):
+        assert client.post("/invites", headers=noa).status_code == 201
+    assert client.post("/invites", headers=noa).status_code == 409

@@ -1,7 +1,7 @@
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.features.users.models import RefreshToken, User
+from app.features.users.models import Invite, RefreshToken, User
 
 
 class UserRepository:
@@ -35,6 +35,19 @@ class UserRepository:
         self.db.execute(
             delete(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.expires_at < now)
         )
+
+    def invites(self, user_id: int) -> list[Invite]:
+        return list(
+            self.db.scalars(select(Invite).where(Invite.made_by == user_id).order_by(Invite.id.desc()))
+        )
+
+    def unused_invite(self, code: str) -> Invite | None:
+        return self.db.scalar(select(Invite).where(Invite.code == code, Invite.used_by.is_(None)))
+
+    def add_invite(self, invite: Invite) -> Invite:
+        self.db.add(invite)
+        self.db.flush()
+        return invite
 
     def commit(self) -> None:
         self.db.commit()

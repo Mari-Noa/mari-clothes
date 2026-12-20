@@ -38,8 +38,8 @@ class ClosetStats(Collector):
                 )
                 yield GaugeMetricFamily(
                     "mari_photo_bytes",
-                    "Size of all stored photos (full + thumbnail)",
-                    session.scalar(select(func.coalesce(func.sum(Item.photo_bytes), 0))),
+                    "Size of all stored photos (full, thumbnail, cut-out and its outline)",
+                    session.scalar(select(func.coalesce(func.sum(Item.photo_bytes + Item.cutout_bytes), 0))),
                 )
                 waiting = select(func.count(Item.id)).where(Item.photo_status == "processing")
                 yield GaugeMetricFamily(

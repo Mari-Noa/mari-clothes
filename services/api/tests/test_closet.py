@@ -285,7 +285,16 @@ def test_old_png_cutouts_still_show_and_get_shrunk(client, monkeypatch, tmp_path
     storage.save(photos.old_cutout_key(user_id, item["id"]), old.getvalue())
     assert client.get(item["cutout_url"]).headers["content-type"] == "image/png"  # still shows before shrink
 
+    from app.features.closet.models import Item
+    from app.infra import db
+
+    with db.SessionLocal() as session:  # new cut-outs count their size; this old one doesn't yet
+        assert session.get(Item, item["id"]).cutout_bytes > 0
+        session.get(Item, item["id"]).cutout_bytes = 0
+        session.commit()
     assert shrink.shrink()[0] == 1
+    with db.SessionLocal() as session:
+        assert session.get(Item, item["id"]).cutout_bytes > 0  # shrink counted it
     answer = client.get(item["cutout_url"])
     assert (
         answer.headers["content-type"] == "image/webp" and Image.open(BytesIO(answer.content)).mode == "RGBA"

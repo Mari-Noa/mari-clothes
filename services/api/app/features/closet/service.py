@@ -94,14 +94,11 @@ class ClosetService:
         self, user_id: int, section_id: int | None = None, search: str | None = None,
         color: str | None = None, season: str | None = None, tag: str | None = None, drafts: bool = False,
     ) -> list[ItemOut]:  # fmt: skip
-        # shortcut: colour/season/tag filters run in Python; move them into SQL past a few thousand items.
         wears = self.repo.wear_stats(user_id)
+        words = {"colors": color, "seasons": season, "tags": tag}
         return [
             to_out(i, wears.get(i.id, (0, None)))
-            for i in self.repo.items(user_id, section_id, search, drafts)
-            if (not color or color in i.colors)
-            and (not season or season in i.seasons)
-            and (not tag or tag in i.tags)
+            for i in self.repo.items(user_id, section_id, search, drafts, words)
         ]
 
     def item(self, user_id: int, item_id: int) -> Item:
@@ -142,6 +139,7 @@ class ClosetService:
         self.storage.delete(photos.photo_key(user_id, item.id, "cutout"))
         self.storage.delete(photos.old_cutout_key(user_id, item.id))
         item.cutout_status = "none"
+        item.cutout_bytes = 0  # shortcut: the outline stays (a few KB) for "by hand" later; not counted
         self.repo.commit()
         return self.item_out(user_id, item_id)
 

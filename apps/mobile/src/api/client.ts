@@ -9,9 +9,11 @@ export type User = {
   name: string;
   city: string | null;
   theme: string;
+  morning_at?: string; // "07:30", in time_zone
+  time_zone?: string;
   is_admin?: boolean;
 };
-export type Profile = Partial<Pick<User, 'name' | 'city' | 'theme'>>;
+export type Profile = Partial<Pick<User, 'name' | 'city' | 'theme' | 'morning_at' | 'time_zone'>>;
 export type Options = { colors: string[]; seasons: string[]; tags: string[]; warmths?: string[]; patterns?: string[] };
 export type Section = { id: number; name: string; custom: boolean; item_count: number };
 export type ItemFields = {
@@ -80,9 +82,24 @@ async function request<T>(path: string, method = 'GET', body?: unknown, token?: 
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
+// Refresh tokens work once, so calls that hit a 401 together all wait on the same refresh.
+let refreshing: { token: string; fresh: Promise<Tokens> } | null = null;
+
+function refresh(token: string): Promise<Tokens> {
+  if (refreshing?.token !== token) {
+    const fresh = request<Tokens>('/auth/refresh', 'POST', { refresh_token: token }).then(
+      async (t) => (await saveTokens(t), t),
+      async (refreshError) => {
+        await saveTokens(null);
+        throw refreshError;
+      },
+    );
+    refreshing = { token, fresh };
+  }
+  return refreshing.fresh;
+}
+
 /** Calls the API as the logged-in user. The access token lasts 15 minutes, so on a 401 it refreshes once. */
-// shortcut: two calls refreshing at the same moment would log the user out; share one refresh promise
-// once a screen makes parallel API calls.
 async function authed<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const tokens = await loadTokens();
   if (!tokens) throw new ApiError(401, 'Not logged in');
@@ -90,13 +107,7 @@ async function authed<T>(path: string, method = 'GET', body?: unknown): Promise<
     return await request<T>(path, method, body, tokens.access_token);
   } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 401) throw e;
-    const fresh = await request<Tokens>('/auth/refresh', 'POST', { refresh_token: tokens.refresh_token }).catch(
-      async (refreshError) => {
-        await saveTokens(null);
-        throw refreshError;
-      },
-    );
-    await saveTokens(fresh);
+    const fresh = await refresh(tokens.refresh_token);
     return request<T>(path, method, body, fresh.access_token);
   }
 }
@@ -117,6 +128,10 @@ export async function logout() {
 
 export const getMe = () => authed<User>('/me');
 export const updateMe = (profile: Profile) => authed<User>('/me', 'PATCH', profile);
+/** One-time codes that let a friend sign up, newest first. */
+export type Invite = { code: string; used: boolean };
+export const getInvites = () => authed<Invite[]>('/invites');
+export const makeInvite = () => authed<Invite>('/invites', 'POST');
 
 /** Photo links from the API are paths like /items/3/photo/thumb?…; this turns them into full addresses. */
 export const photoSrc = (path: string) => `${API_URL}${path}`;

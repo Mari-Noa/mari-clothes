@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
+  getInvites,
+  makeInvite,
+  type Invite,
   acceptFriend,
   askFriend,
   getFriendCloset,
@@ -33,6 +36,50 @@ export function FriendsScreen() {
         )
       }
     />
+  );
+}
+
+/** Friends who aren't on the app yet: make a one-time code for them to sign up with. */
+function Invites() {
+  const { theme } = useTheme();
+  const toast = useToast();
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const c = theme.colors;
+  useEffect(() => {
+    getInvites().then(setInvites, () => {});
+  }, []);
+  const open = invites.filter((i) => !i.used);
+
+  const make = () =>
+    makeInvite().then(
+      (i) => setInvites([i, ...invites]),
+      (e: Error) => toast(e.message),
+    );
+
+  return (
+    <View style={[styles.box, { backgroundColor: c.surface, borderRadius: theme.radius }]}>
+      <Text style={{ fontWeight: '600' }}>Not on Mari Clothes yet?</Text>
+      <Text style={{ color: c.muted }}>
+        Make an invite code and send it to them. It works for one sign-up, then add each other here.
+      </Text>
+      {open.map((i) => (
+        <Text
+          key={i.code}
+          selectable
+          style={styles.code}
+          accessibilityLabel={`Invite code ${i.code.split('').join(' ')}`}
+        >
+          {i.code}
+        </Text>
+      ))}
+      <Button kind="soft" title="+ Make an invite code" onPress={make} />
+      {invites.length > open.length && (
+        <Kicker>
+          {invites.length - open.length === 1 ? '1 friend joined' : `${invites.length - open.length} friends joined`}{' '}
+          with your codes
+        </Kicker>
+      )}
+    </View>
   );
 }
 
@@ -73,6 +120,10 @@ function FriendList({ onOpen }: { onOpen: (p: Person) => void }) {
           onSubmitEditing={ask}
         />
         <Button title="Send request" disabled={!email.includes('@')} onPress={ask} />
+      </FadeIn>
+
+      <FadeIn index={1}>
+        <Invites />
       </FadeIn>
 
       {lists.incoming.length > 0 && (
@@ -239,6 +290,7 @@ export function ClosetOf({ name, load, backLabel, onBack, onRemove }: ClosetProp
 }
 
 const styles = StyleSheet.create({
+  code: { fontSize: 22, fontWeight: '700', letterSpacing: 3, fontFamily: 'monospace' },
   screen: { gap: 16, paddingBottom: 32 },
   box: { gap: 12, padding: 16 },
   group: { gap: 10 },

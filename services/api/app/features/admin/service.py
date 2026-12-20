@@ -48,7 +48,7 @@ def counts(db: Session) -> Counts:
         cutouts_ready=_count(db, select(Item.id).where(Item.cutout_status == "ready")),
         cutouts_failed=_count(db, select(Item.id).where(Item.cutout_status == "failed")),
         push_devices=_count(db, select(PushSubscription.id)),
-        photo_bytes=db.scalar(select(func.coalesce(func.sum(Item.photo_bytes), 0))),
+        photo_bytes=db.scalar(select(func.coalesce(func.sum(Item.photo_bytes + Item.cutout_bytes), 0))),
         database_bytes=database_bytes,
         queue_jobs=queue_jobs,
     )
@@ -120,7 +120,9 @@ def users(db: Session) -> list[UserRow]:
     sent = _per_user(db, Friendship.from_id, Friendship.accepted)
     got = _per_user(db, Friendship.to_id, Friendship.accepted)
     photo_bytes = dict(
-        db.execute(select(Item.user_id, func.sum(Item.photo_bytes)).group_by(Item.user_id)).all()
+        db.execute(
+            select(Item.user_id, func.sum(Item.photo_bytes + Item.cutout_bytes)).group_by(Item.user_id)
+        ).all()
     )
     return [
         UserRow(

@@ -111,7 +111,7 @@ export function ProfileScreen({
         </Text>
       )}
       <Button title="Save" onPress={save} />
-      <MorningCard />
+      <MorningCard user={user} onChange={onChange} />
       <Button quiet title="Log out" onPress={onLogout} />
     </ScrollView>
   );

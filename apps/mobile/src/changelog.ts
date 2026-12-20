@@ -6,6 +6,16 @@ export type Release = { version: string; date?: string; changes: string[] };
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.21',
+    date: '2026-12-20',
+    changes: [
+      'Invite friends: make a one-time code on the Friends page',
+      'Pick your morning outfit time; it follows your time zone',
+      'Fix: no more surprise log-outs when several screens load at once',
+      'Big closets load faster, and the storage panel counts cut-outs',
+    ],
+  },
+  {
     version: '1.20',
     date: '2026-12-20',
     changes: [

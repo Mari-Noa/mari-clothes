@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.features.closet.models import Item, Section, Wear
@@ -32,15 +32,23 @@ class ClosetRepository:
         return section if section and section.user_id in (None, user_id) else None
 
     def items(
-        self, user_id: int, section_id: int | None, search: str | None, drafts: bool = False
-    ) -> list[Item]:
-        """The closet, or (drafts=True) only the photos still waiting for their details."""
+        self, user_id: int, section_id: int | None, search: str | None, drafts: bool = False,
+        words: dict[str, str | None] | None = None,
+    ) -> list[Item]:  # fmt: skip
+        """The closet, or (drafts=True) only the photos still waiting for their details.
+
+        words filters the JSON lists, e.g. {"colors": "navy"}: the lists hold fixed words, so matching
+        '"navy"' in their text works the same on SQLite and Postgres, inside the database.
+        """
         query = select(Item).where(Item.user_id == user_id, Item.draft.is_(drafts))
         query = query.order_by(Item.created_at.desc(), Item.id.desc())
         if section_id:
             query = query.where(Item.section_id == section_id)
         if search:
             query = query.where(Item.name.ilike(f"%{search}%"))
+        for column, word in (words or {}).items():
+            if word:
+                query = query.where(cast(getattr(Item, column), String).like(f'%"{word}"%'))
         return list(self.db.scalars(query))
 
     def item(self, user_id: int, item_id: int) -> Item | None:

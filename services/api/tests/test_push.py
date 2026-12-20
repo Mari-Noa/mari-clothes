@@ -1,5 +1,6 @@
 import base64
 import os
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -85,5 +86,16 @@ def test_morning_outfit(client, pushes, monkeypatch):
     client.post("/push/subscriptions", headers=headers, json=device())
     signup(client, email="no-push@example.com")  # didn't turn notifications on: gets nothing
 
-    tasks.morning_outfits()
+    tasks.morning_outfits(datetime(2026, 12, 21, 5, 0, tzinfo=UTC))  # 7:00 in Israel: not yet
+    assert sent == []
+    tasks.morning_outfits(datetime(2026, 12, 21, 5, 31, tzinfo=UTC))  # 7:31 in Israel: the default 07:30
     assert len(sent) == 1
+
+    # Moved to London, wants it at 8:15: London's 8:15 is 10:15 in Israel.
+    me = client.patch("/me", headers=headers, json={"time_zone": "Europe/London", "morning_at": "08:15"})
+    assert me.json()["morning_at"] == "08:15" and me.json()["time_zone"] == "Europe/London"
+    tasks.morning_outfits(datetime(2026, 12, 21, 5, 31, tzinfo=UTC))
+    tasks.morning_outfits(datetime(2026, 12, 21, 8, 15, tzinfo=UTC))
+    assert len(sent) == 2
+    assert client.patch("/me", headers=headers, json={"morning_at": "08:10"}).status_code == 422
+    assert client.patch("/me", headers=headers, json={"time_zone": "Mars/Base"}).status_code == 422

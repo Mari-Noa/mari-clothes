@@ -34,6 +34,7 @@ class Item(Base):
     # none → processing → ready (or failed). The photo files are <user>/<item>-full.jpg and -thumb.jpg.
     photo_status: Mapped[str] = mapped_column(String(12), default="none")
     photo_bytes: Mapped[int] = mapped_column(default=0)
+    cutout_bytes: Mapped[int] = mapped_column(default=0, server_default="0")  # the cut-out and its outline
     # The see-through version, <user>/<item>-cutout.webp: none, or wanted → processing → ready (or failed).
     cutout_status: Mapped[str] = mapped_column(String(12), default="none", server_default="none")
     # Goes up with every new cut-out, so its address changes and apps don't show a cached old one.

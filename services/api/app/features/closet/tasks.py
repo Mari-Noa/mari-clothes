@@ -78,7 +78,6 @@ def make_cutout(self, item_id: int, strokes: list[dict] | None = None) -> None:
     """
     if self.request.retries < MAX_WAITS and cpu_busy():
         raise self.retry(countdown=WAIT_SECONDS)
-    # shortcut: cut-outs and masks (~30 KB each) are not counted in photo_bytes; add them if the storage panel drifts.
     storage = get_storage()
     with db.SessionLocal() as session:
         item = session.get(Item, item_id)
@@ -89,8 +88,10 @@ def make_cutout(self, item_id: int, strokes: list[dict] | None = None) -> None:
             img = cutout.photo_of(storage.load(key("full")))
             mask = saved_mask(storage, key("mask"), img) if strokes is not None else cutout.ai_mask(img)
             mask = cutout.paint(mask, strokes or [])
-            storage.save(key("mask"), cutout.mask_png(mask))
+            outline = cutout.mask_png(mask)
+            storage.save(key("mask"), outline)
             picture = cutout.finish(img, mask)
+            item.cutout_bytes = len(outline) + len(picture or b"")  # replaces the last cut-out's size
             if picture:
                 storage.save(key("cutout"), picture)
                 item.cutout_version = (item.cutout_version or 0) + 1

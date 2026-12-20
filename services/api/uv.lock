@@ -250,6 +250,7 @@ dependencies = [
     { name = "python-multipart" },
     { name = "pywebpush" },
     { name = "sqlalchemy" },
+    { name = "tzdata" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -278,6 +279,7 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.37" },
     { name = "pywebpush", specifier = ">=2.5.0" },
     { name = "sqlalchemy", specifier = ">=2" },
+    { name = "tzdata", specifier = ">=2026.6" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.58.0" },
 ]
 
