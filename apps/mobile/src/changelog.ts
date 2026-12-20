@@ -11,6 +11,7 @@ export const CHANGELOG: Release[] = [
     changes: [
       '9 new whole-look themes: their own fonts, card shapes and buttons, not just colours',
       'Photo themes: a picture banner on the home page, or the picture behind every screen (Me → Theme)',
+      'Outfit cards dress for their vibe: sporty, date night, party, work or summer outfits get a matching look',
     ],
   },
   {

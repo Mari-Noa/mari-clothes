@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { type Item, type Layout, type Slot } from '../../api/client';
-import { useTheme } from '../../theme/ThemeProvider';
+import { ThemeOverride, useTheme } from '../../theme/ThemeProvider';
+import type { ThemeName } from '../../theme/themes';
 import { Kicker, Text } from '../../ui';
 import { ItemPhoto } from '../closet/ItemPhoto';
 
@@ -29,18 +30,52 @@ const ORDER: Slot[] = ['coat', 'bag', 'bottom', 'dress', 'top', 'shoes', 'jewelr
 /** An outfit as a collage: cut-outs floating on a plain background, each piece in its usual spot. */
 export const BOARD_RATIO = 4 / 5; // width / height, shared with the outfit builder
 
-export function OutfitCard({
+// An outfit's style picks the look of its card: gym clothes get the pilates theme, a date the wine-red one.
+const VIBES: Record<string, { theme: ThemeName; label: string }> = {
+  sport: { theme: 'hotcore', label: 'Sporty' },
+  date: { theme: 'rouge', label: 'Date night' },
+  party: { theme: 'chrome', label: 'Party' },
+  formal: { theme: 'mono', label: 'Dressed up' },
+  work: { theme: 'mono', label: 'Work' },
+};
+const SUMMER = { theme: 'aloha' as ThemeName, label: 'Summer' };
+
+/** The vibe most of the pieces share, or none for everyday outfits (they keep your own theme). */
+export function vibeOf(items: Item[]) {
+  const votes: Record<string, number> = {};
+  for (const item of items) for (const tag of item.tags) if (VIBES[tag]) votes[tag] = (votes[tag] ?? 0) + 1;
+  const top = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
+  if (top && top[1] * 2 >= items.length) return VIBES[top[0]];
+  const summery =
+    items.length > 0 &&
+    items.every((i) => i.seasons.length > 0 && i.seasons.every((s) => s === 'summer' || s === 'spring'));
+  return summery ? SUMMER : null;
+}
+
+export function OutfitCard(props: Parameters<typeof Card>[0]) {
+  const vibe = vibeOf(props.items);
+  if (!vibe) return <Card {...props} />;
+  return (
+    <ThemeOverride name={vibe.theme}>
+      <Card {...props} vibe={vibe.label} />
+    </ThemeOverride>
+  );
+}
+
+function Card({
   items,
   title,
   subtitle,
   actions,
   layout,
+  vibe,
 }: {
   items: Item[];
   title: string;
   subtitle?: string;
   actions?: ReactNode;
   layout?: Layout | null; // a hand-built outfit: every piece where its owner put it
+  vibe?: string;
 }) {
   const { theme } = useTheme();
   const c = theme.colors;
@@ -64,7 +99,7 @@ export function OutfitCard({
 
   return (
     <View
-      style={[styles.card, { backgroundColor: c.surface, borderRadius: theme.radius }]}
+      style={[styles.card, { backgroundColor: c.surface, borderRadius: theme.radius }, theme.card]}
       accessibilityLabel={`${title}: ${items.map((i) => i.name).join(', ')}`}
     >
       {layout && items.every((i) => layout[i.id]) ? (
@@ -97,9 +132,14 @@ export function OutfitCard({
           })}
         </View>
       )}
+      {vibe && (
+        <View style={[styles.vibe, { backgroundColor: c.accent, borderRadius: theme.buttonRadius ?? 999 }]}>
+          <Text style={[styles.vibeText, { color: c.onAccent }, theme.upperLabels && styles.upper]}>{vibe}</Text>
+        </View>
+      )}
       <View style={styles.text}>
-        <Text style={styles.title}>{title}</Text>
-        {subtitle && <Kicker>{subtitle}</Kicker>}
+        <Text style={[styles.title, vibe ? { fontFamily: theme.fonts.display, fontSize: 17 } : null]}>{title}</Text>
+        {subtitle && <Kicker style={styles.plain}>{subtitle}</Kicker>}
         <Text numberOfLines={2} style={[styles.names, { color: c.muted }]}>
           {items.map((i) => i.name).join(' · ')}
         </Text>
@@ -124,6 +164,10 @@ const styles = StyleSheet.create({
     boxShadow: '0px 3px 10px rgba(40, 30, 30, 0.18)', // plain photos overlap too, so lift each one a little
   },
   noPhoto: { textAlign: 'center', padding: 6 },
+  vibe: { position: 'absolute', top: 10, left: 10, paddingHorizontal: 10, paddingVertical: 4 },
+  vibeText: { fontSize: 11, fontWeight: '700' },
+  upper: { textTransform: 'uppercase', letterSpacing: 1 },
+  plain: { textTransform: 'none', letterSpacing: 0 }, // long reasons stay easy to read in CAPITALS themes
   text: { paddingHorizontal: 14, paddingTop: 10, gap: 3 },
   title: { fontSize: 15, fontWeight: '600' },
   names: { fontSize: 12 },

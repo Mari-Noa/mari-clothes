@@ -29,6 +29,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Everything inside wears another theme, like an outfit card dressed for its vibe. */
+export function ThemeOverride({ name, children }: { name: ThemeName; children: ReactNode }) {
+  const outer = useTheme();
+  return (
+    <ThemeContext.Provider value={{ ...outer, theme: themes[name], backdrop: false }}>{children}</ThemeContext.Provider>
+  );
+}
+
 export function useTheme(): ThemeContextValue {
   const value = useContext(ThemeContext);
   if (!value) throw new Error('useTheme must be used inside <ThemeProvider>');
