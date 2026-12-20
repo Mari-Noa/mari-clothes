@@ -33,6 +33,8 @@ class Item(Base):
     photo_bytes: Mapped[int] = mapped_column(default=0)
     # The see-through version, <user>/<item>-cutout.webp: none, or wanted → processing → ready (or failed).
     cutout_status: Mapped[str] = mapped_column(String(12), default="none", server_default="none")
+    # Goes up with every new cut-out, so its address changes and apps don't show a cached old one.
+    cutout_version: Mapped[int] = mapped_column(default=0, server_default="0")
     # From "Many photos": stays out of the closet and outfits until its owner fills in every detail.
     draft: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

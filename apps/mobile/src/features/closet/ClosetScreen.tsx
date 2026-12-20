@@ -173,33 +173,9 @@ export function ClosetScreen({ userName }: { userName: string }) {
               {Math.round(today.weather.high)}° and {today.weather.sky} in {today.weather.city}
             </Text>
             <Text style={{ color: c.muted }} numberOfLines={2}>
-              {idea ? 'Here is an outfit for it' : 'Add a top and a bottom to get an outfit for today'}
+              {idea ? 'Your outfit for it is further down' : 'Add a top and a bottom to get an outfit for today'}
             </Text>
           </View>
-        </FadeIn>
-      )}
-      {today?.weather && idea && (
-        <FadeIn index={1} style={styles.todayOutfit}>
-          <OutfitCard
-            items={idea.items}
-            title="Wear today"
-            subtitle={idea.reason}
-            actions={
-              <>
-                {today.ideas.length > 1 && <Button kind="soft" title="↻ Shuffle" onPress={() => setPick(pick + 1)} />}
-                <Button
-                  kind="soft"
-                  title="♡ Save"
-                  onPress={() =>
-                    saveOutfit(idea.items, 'Weather look').then(
-                      () => toast('Saved to your outfits'),
-                      (e: Error) => toast(e.message),
-                    )
-                  }
-                />
-              </>
-            }
-          />
         </FadeIn>
       )}
       {today && !today.weather && (
@@ -268,6 +244,34 @@ export function ClosetScreen({ userName }: { userName: string }) {
         </FadeIn>
       )}
 
+      {today?.weather && idea && (
+        <FadeIn index={2} style={styles.block}>
+          <Display size={22}>Today’s outfit</Display>
+          <View style={styles.todayOutfit}>
+            <OutfitCard
+              items={idea.items}
+              title="Wear today"
+              subtitle={idea.reason}
+              actions={
+                <>
+                  {today.ideas.length > 1 && <Button kind="soft" title="↻ Shuffle" onPress={() => setPick(pick + 1)} />}
+                  <Button
+                    kind="soft"
+                    title="♡ Save"
+                    onPress={() =>
+                      saveOutfit(idea.items, 'Weather look').then(
+                        () => toast('Saved to your outfits'),
+                        (e: Error) => toast(e.message),
+                      )
+                    }
+                  />
+                </>
+              }
+            />
+          </View>
+        </FadeIn>
+      )}
+
       <View style={styles.block}>
         <Display size={22}>Sections</Display>
         <View style={styles.grid}>
@@ -320,7 +324,7 @@ const styles = StyleSheet.create({
   weather: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
   sky: { fontSize: 34 },
   weatherText: { flex: 1, gap: 2 },
-  todayOutfit: { width: '100%', maxWidth: 360 },
+  todayOutfit: { width: '100%', maxWidth: 240 },
   weatherTitle: { fontWeight: '700', fontSize: 16 },
   screen: { gap: 24, paddingBottom: 32 },
   grow: { flex: 1, gap: 2 },

@@ -93,6 +93,7 @@ def make_cutout(self, item_id: int, strokes: list[dict] | None = None) -> None:
             picture = cutout.finish(img, mask)
             if picture:
                 storage.save(key("cutout"), picture)
+                item.cutout_version = (item.cutout_version or 0) + 1
             auto_tag(item, picture or storage.load(key("full")))
             item.cutout_status = "ready" if picture else "failed"
         except Exception:

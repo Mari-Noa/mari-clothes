@@ -308,10 +308,12 @@ def test_fix_the_cutout_by_hand(client, monkeypatch, tmp_path):
         {"x": 0.5, "y": 0.5, "r": 0.05, "erase": True},  # wipe a hole in the middle
         {"x": 0.05, "y": 0.05, "r": 0.04, "erase": False},  # bring back the top-left corner
     ]
+    before = item["cutout_url"]
     edited = client.post(f"/items/{item['id']}/cutout/edits", headers=headers, json={"strokes": strokes})
     assert edited.status_code == 202
     item = client.get(f"/items/{item['id']}", headers=headers).json()
     assert item["cutout_status"] == "ready"
+    assert item["cutout_url"] != before  # a new address, so the app can't show the cached old cut-out
     mask = Image.open(BytesIO(client.get(item["mask_url"]).content))
     w, h = mask.size
     assert mask.getpixel((w // 2, h // 2)) == 0 and mask.getpixel((int(w * 0.05), int(h * 0.05))) == 255

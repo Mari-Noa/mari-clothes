@@ -6,9 +6,14 @@ export type Release = { version: string; date?: string; changes: string[] };
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.15',
+    date: '2026-12-20',
+    changes: ['Fix: your hand cut-out now shows after you save, instead of the old one'],
+  },
+  {
     version: '1.14',
     date: '2026-12-20',
-    changes: ['Today’s outfit for the weather on the home page, with Shuffle and Save'],
+    changes: ['Today’s outfit for the weather on the home page, under Recently added, with Shuffle and Save'],
   },
   {
     version: '1.13',
