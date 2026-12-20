@@ -23,7 +23,7 @@ const TABS: Record<Tab, string> = {
 };
 
 function Root() {
-  const { theme, setThemeName, setPhotoMode, backdrop } = useTheme();
+  const { theme, setThemeName, setPhotoMode, setVibeCards, backdrop } = useTheme();
   // undefined = still checking for a saved login, null = logged out
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [tab, setTab] = useState<Tab>('closet');
@@ -37,7 +37,8 @@ function Root() {
   useEffect(() => {
     if (user && user.theme in themes) setThemeName(user.theme as ThemeName);
     if (user) setPhotoMode(user.photo_mode ?? 'banner');
-  }, [user, setThemeName, setPhotoMode]);
+    if (user) setVibeCards(user.vibe_cards ?? true);
+  }, [user, setThemeName, setPhotoMode, setVibeCards]);
 
   const c = theme.colors;
   return (

@@ -53,7 +53,8 @@ export function vibeOf(items: Item[]) {
 }
 
 export function OutfitCard(props: Parameters<typeof Card>[0]) {
-  const vibe = vibeOf(props.items);
+  const { vibeCards } = useTheme();
+  const vibe = vibeCards ? vibeOf(props.items) : null;
   if (!vibe) return <Card {...props} />;
   return (
     <ThemeOverride name={vibe.theme}>

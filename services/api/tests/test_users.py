@@ -20,6 +20,7 @@ def test_signup_then_see_my_profile(client):
         "city": None,
         "theme": "blush",
         "photo_mode": "banner",
+        "vibe_cards": True,
         "morning_at": "07:30",
         "time_zone": "Asia/Jerusalem",
         "is_admin": False,
@@ -106,3 +107,10 @@ def test_friends_invite_friends(client):
     for _ in range(5):
         assert client.post("/invites", headers=noa).status_code == 201
     assert client.post("/invites", headers=noa).status_code == 409
+
+
+def test_vibe_cards_can_be_turned_off(client):
+    headers = auth(signup(client).json())
+    assert client.get("/me", headers=headers).json()["vibe_cards"] is True
+    assert client.patch("/me", headers=headers, json={"vibe_cards": False}).json()["vibe_cards"] is False
+    assert client.patch("/me", headers=headers, json={"vibe_cards": None}).json()["vibe_cards"] is False

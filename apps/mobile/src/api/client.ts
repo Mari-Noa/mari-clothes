@@ -10,11 +10,14 @@ export type User = {
   city: string | null;
   theme: string;
   photo_mode: 'banner' | 'background';
+  vibe_cards: boolean;
   morning_at?: string; // "07:30", in time_zone
   time_zone?: string;
   is_admin?: boolean;
 };
-export type Profile = Partial<Pick<User, 'name' | 'city' | 'theme' | 'photo_mode' | 'morning_at' | 'time_zone'>>;
+export type Profile = Partial<
+  Pick<User, 'name' | 'city' | 'theme' | 'photo_mode' | 'vibe_cards' | 'morning_at' | 'time_zone'>
+>;
 export type Options = { colors: string[]; seasons: string[]; tags: string[]; warmths?: string[]; patterns?: string[] };
 export type Section = { id: number; name: string; custom: boolean; item_count: number };
 export type ItemFields = {

@@ -53,6 +53,7 @@ class UserOut(BaseModel):
     city: str | None
     theme: ThemeName
     photo_mode: PhotoMode = "banner"
+    vibe_cards: bool = True
     morning_at: str = "07:30"
     time_zone: str = "Asia/Jerusalem"
     is_admin: bool = False
@@ -65,6 +66,7 @@ class ProfileIn(BaseModel):
     city: str | None = Field(None, max_length=80)
     theme: ThemeName | None = None
     photo_mode: PhotoMode | None = None
+    vibe_cards: bool | None = None
     # A quarter hour, like 07:15: the notification job runs every 15 minutes.
     morning_at: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):(00|15|30|45)$")
     time_zone: str | None = Field(None, max_length=60)

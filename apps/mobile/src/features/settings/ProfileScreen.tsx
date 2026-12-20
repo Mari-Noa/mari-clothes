@@ -19,7 +19,7 @@ export function ProfileScreen({
   onChange: (u: User) => void;
   onLogout: () => void;
 }) {
-  const { theme, themeName, setThemeName, photoMode, setPhotoMode } = useTheme();
+  const { theme, themeName, setThemeName, photoMode, setPhotoMode, vibeCards, setVibeCards } = useTheme();
   const toast = useToast();
   const [name, setName] = useState(user.name);
   const [city, setCity] = useState(user.city ?? '');
@@ -33,14 +33,23 @@ export function ProfileScreen({
     () => () => {
       if (saved.current.theme in themes) setThemeName(saved.current.theme as ThemeName);
       setPhotoMode(saved.current.photo_mode ?? 'banner');
+      setVibeCards(saved.current.vibe_cards ?? true);
     },
-    [setThemeName, setPhotoMode],
+    [setThemeName, setPhotoMode, setVibeCards],
   );
 
   async function save() {
     setError(null);
     try {
-      onChange(await updateMe({ name, city: city.trim() || null, theme: themeName, photo_mode: photoMode }));
+      onChange(
+        await updateMe({
+          name,
+          city: city.trim() || null,
+          theme: themeName,
+          photo_mode: photoMode,
+          vibe_cards: vibeCards,
+        }),
+      );
       toast('Saved');
     } catch (e) {
       setError((e as Error).message);
@@ -119,6 +128,13 @@ export function ProfileScreen({
             </ChipRow>
           </View>
         )}
+        <View style={styles.block}>
+          <Kicker>Outfit cards</Kicker>
+          <ChipRow wrap>
+            <Chip label="Dress for their vibe" selected={vibeCards} onPress={() => setVibeCards(true)} />
+            <Chip label="All the same, my theme" selected={!vibeCards} onPress={() => setVibeCards(false)} />
+          </ChipRow>
+        </View>
       </View>
 
       <View style={styles.block}>
