@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, String, UniqueConstraint, false, func
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, String, UniqueConstraint, false, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.infra.db import Base
@@ -31,6 +31,8 @@ class Item(Base):
     tags: Mapped[list[str]] = mapped_column(JSON, default=list)
     warmth: Mapped[str | None] = mapped_column(String(10))  # light, medium or warm; empty = not given
     pattern: Mapped[str | None] = mapped_column(String(10))  # stripes, animal…; empty = plain
+    # False for suede shoes, a long light dress…: outfits leave it home when rain is likely.
+    rain_ok: Mapped[bool] = mapped_column(default=True, server_default=true())
     # none → processing → ready (or failed). The photo files are <user>/<item>-full.jpg and -thumb.jpg.
     photo_status: Mapped[str] = mapped_column(String(12), default="none")
     photo_bytes: Mapped[int] = mapped_column(default=0)

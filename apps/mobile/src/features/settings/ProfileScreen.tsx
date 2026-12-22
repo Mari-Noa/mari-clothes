@@ -23,12 +23,14 @@ export function ProfileScreen({
   const toast = useToast();
   const [name, setName] = useState(user.name);
   const [city, setCity] = useState(user.city ?? '');
+  const [weekdayStyle, setWeekdayStyle] = useState(user.weekday_style ?? true);
   const [error, setError] = useState<string | null>(null);
   const c = theme.colors;
   const unsaved =
     themeName !== user.theme ||
     photoMode !== (user.photo_mode ?? 'banner') ||
     vibeCards !== (user.vibe_cards ?? true) ||
+    weekdayStyle !== (user.weekday_style ?? true) ||
     name !== user.name ||
     city.trim() !== (user.city ?? '');
 
@@ -54,6 +56,7 @@ export function ProfileScreen({
           theme: themeName,
           photo_mode: photoMode,
           vibe_cards: vibeCards,
+          weekday_style: weekdayStyle,
         }),
       );
       toast('Saved');
@@ -139,6 +142,11 @@ export function ProfileScreen({
           <ChipRow wrap>
             <Chip label="Dress for their vibe" selected={vibeCards} onPress={() => setVibeCards(true)} />
             <Chip label="All the same, my theme" selected={!vibeCards} onPress={() => setVibeCards(false)} />
+          </ChipRow>
+          <Kicker>Today's outfit</Kicker>
+          <ChipRow wrap>
+            <Chip label="Work pieces on weekdays" selected={weekdayStyle} onPress={() => setWeekdayStyle(true)} />
+            <Chip label="Same every day" selected={!weekdayStyle} onPress={() => setWeekdayStyle(false)} />
           </ChipRow>
         </View>
       </View>

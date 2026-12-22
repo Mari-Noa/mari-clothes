@@ -43,6 +43,7 @@ class ItemIn(BaseModel):
     tags: list[Tag] = []
     warmth: Warmth | None = None
     pattern: Pattern | None = None
+    rain_ok: bool = True
     remove_background: bool = True  # make a see-through cut-out of the photo
     draft: bool = False  # many photos at once: details are filled in afterwards
 
@@ -58,6 +59,7 @@ class ItemPatch(BaseModel):
     tags: list[Tag] | None = None
     warmth: Warmth | None = None  # like brand, sending null clears it
     pattern: Pattern | None = None
+    rain_ok: bool | None = None
     draft: Literal[False] | None = None  # False finishes a draft; it then needs every detail
 
 
@@ -85,6 +87,7 @@ class ItemOut(BaseModel):
     tags: list[str]
     warmth: str | None = None
     pattern: str | None = None
+    rain_ok: bool = True
     photo_status: str
     thumb_url: str | None
     photo_url: str | None

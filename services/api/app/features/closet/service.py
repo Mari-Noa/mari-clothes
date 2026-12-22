@@ -46,6 +46,7 @@ def to_out(item: Item, wears: tuple[int, date | None] = (0, None)) -> ItemOut:
         tags=item.tags,
         warmth=item.warmth,
         pattern=item.pattern,
+        rain_ok=item.rain_ok is not False,
         photo_status=item.photo_status,
         thumb_url=photos.signed_url(item.id, "thumb") if ready else None,
         photo_url=photos.signed_url(item.id, "full") if ready else None,

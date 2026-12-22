@@ -25,6 +25,9 @@ from app.infra import weather
 from app.infra.metrics import SUGGESTIONS
 
 MAX_TRIP_DAYS = 14
+WORN_TOGETHER = 1  # pieces worn on the same day: a stronger like than saving them (0.5)
+# shortcut: Friday and Saturday are the weekend, as in Israel; read it from the user's country if that changes.
+WEEKEND = (4, 5)
 
 
 def slotted(item: Item, slot_of: dict[int, str]) -> ItemOut:
@@ -57,20 +60,39 @@ class OutfitService:
         }
 
     def _taste(self, user_id: int) -> dict:
-        """What the owner liked and didn't: pairs from saved outfits (a favourite counts double) are a boost,
-        pairs from 👎 ideas a penalty, and a 👎 outfit never comes back as it was."""
+        """What the owner liked and didn't: pairs from saved outfits (a favourite counts double) and pieces
+        worn on the same day are a boost, pairs from 👎 ideas a penalty, and a 👎 outfit never comes back as
+        it was. And per piece: worn this week is a minus, so the whole closet gets worn."""
         liked: dict[frozenset[int], float] = {}
         for outfit in self.repo.outfits(user_id):
             for a, b in itertools.combinations(set(outfit.item_ids), 2):
                 key = frozenset((a, b))
                 liked[key] = min(liked.get(key, 0) + (1 if outfit.favorite else 0.5), 2)
+        days: dict[date, set[int]] = {}
+        last: dict[int, date] = {}
+        for item_id, day in self.repo.wears(user_id):
+            days.setdefault(day, set()).add(item_id)
+            last[item_id] = max(last.get(item_id, day), day)
+        for worn in days.values():
+            for a, b in itertools.combinations(sorted(worn), 2):
+                key = frozenset((a, b))
+                liked[key] = min(liked.get(key, 0) + WORN_TOGETHER, 2)
+        fresh, forgotten = {}, set()
+        for item_id, day in last.items():
+            ago = (self.today - day).days
+            if ago <= 2:
+                fresh[item_id] = -1.5  # worn in the last couple of days
+            elif ago <= 6:
+                fresh[item_id] = -0.5
+            elif ago >= 30:
+                fresh[item_id], forgotten = 0.4, forgotten | {item_id}
         banned = set()
         for no in self.repo.dislikes(user_id):
             banned.add(frozenset(no.item_ids))
             for a, b in itertools.combinations(set(no.item_ids), 2):
                 key = frozenset((a, b))
                 liked[key] = max(liked.get(key, 0) - 0.5, -2)
-        return {"liked": liked, "banned": banned}
+        return {"liked": liked, "banned": banned, "fresh": fresh, "forgotten": forgotten}
 
     def dislike(self, user_id: int, item_ids: list[int]) -> None:
         owned = {i.id for i in self.repo.items(user_id)}
@@ -90,10 +112,12 @@ class OutfitService:
     def today_ideas(self, user: User, count: int) -> TodayOut:
         """Outfits for today's weather in the user's city, or for the season when there's no forecast."""
         forecast = self.forecast(user.city) if user.city else None
+        weekend = self.today.weekday() in WEEKEND
         request = suggest.Request(
             seasons=(suggest.season_of(self.today),),
             weather=forecast,
             count=count,
+            day=("weekend" if weekend else "weekday") if user.weekday_style is not False else None,
             **self._taste(user.id),
         )
         SUGGESTIONS.labels(kind="weather").inc()

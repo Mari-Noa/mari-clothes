@@ -42,6 +42,7 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel,
     tags: item?.tags ?? [],
     warmth: item?.warmth ?? null,
     pattern: item?.pattern ?? null,
+    rain_ok: item?.rain_ok ?? true,
   });
   // Warmth and pattern are one choice each, and optional: tapping the chosen one again clears it.
   const pickOne = (key: 'warmth' | 'pattern', word: string) =>
@@ -295,6 +296,14 @@ export function ItemForm({ item, sectionId, sections, options, onDone, onCancel,
           {(options.patterns ?? []).map((p) => (
             <Chip key={p} label={label(p)} selected={fields.pattern === p} onPress={() => pickOne('pattern', p)} />
           ))}
+        </ChipRow>
+        <Kicker>Rain</Kicker>
+        <ChipRow wrap>
+          <Chip
+            label="☔ Not for rain"
+            selected={fields.rain_ok === false}
+            onPress={() => setFields({ ...fields, rain_ok: fields.rain_ok === false })}
+          />
         </ChipRow>
       </ScrollView>
 

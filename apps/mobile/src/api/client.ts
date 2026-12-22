@@ -11,12 +11,13 @@ export type User = {
   theme: string;
   photo_mode: 'banner' | 'background';
   vibe_cards: boolean;
+  weekday_style?: boolean; // today's outfits: work pieces on weekdays, casual at the weekend
   morning_at?: string; // "07:30", in time_zone
   time_zone?: string;
   is_admin?: boolean;
 };
 export type Profile = Partial<
-  Pick<User, 'name' | 'city' | 'theme' | 'photo_mode' | 'vibe_cards' | 'morning_at' | 'time_zone'>
+  Pick<User, 'name' | 'city' | 'theme' | 'photo_mode' | 'vibe_cards' | 'weekday_style' | 'morning_at' | 'time_zone'>
 >;
 export type Options = { colors: string[]; seasons: string[]; tags: string[]; warmths?: string[]; patterns?: string[] };
 export type Section = { id: number; name: string; custom: boolean; item_count: number };
@@ -29,6 +30,7 @@ export type ItemFields = {
   tags: string[];
   warmth?: string | null; // optional: light, medium or warm
   pattern?: string | null; // optional: stripes, animal…; empty is plain
+  rain_ok?: boolean; // false: outfits leave it home when rain is likely
 };
 export type Item = ItemFields & {
   id: number;

@@ -351,3 +351,71 @@ def test_thumbs_down_teaches_it(client):
     cleared = client.patch(f"/items/{tee['id']}", headers=headers, json={"pattern": None}).json()
     assert cleared["pattern"] is None and cleared["warmth"] == "light"
     assert client.patch(f"/items/{tee['id']}", headers=headers, json={"warmth": "toasty"}).status_code == 422
+
+
+def plain(id, **fields):
+    return Item(
+        id=id, colors=fields.pop("colors", ["black"]), tags=fields.pop("tags", []), seasons=[], **fields
+    )
+
+
+def test_wear_history_rotates_the_closet():
+    from types import SimpleNamespace
+
+    from app.features.outfits.service import OutfitService
+
+    today = date(2026, 12, 22)
+    worn = [(1, date(2026, 12, 21)), (2, date(2026, 12, 21)), (3, date(2026, 11, 1))]
+    repo = SimpleNamespace(outfits=lambda _: [], dislikes=lambda _: [], wears=lambda _: worn)
+    taste = OutfitService(repo, today=today)._taste(1)
+    assert taste["fresh"] == {1: -1.5, 2: -1.5, 3: 0.4} and taste["forgotten"] == {3}
+    assert taste["liked"] == {frozenset((1, 2)): 1}  # worn together on the same day
+
+    # Yesterday's top loses to one that hasn't been out for a month, and the idea says so.
+    items = [plain(1, name="Black tee"), plain(3, name="Black shirt"), plain(4, name="Black jeans")]
+    slots = {1: "top", 3: "top", 4: "bottom"}
+    request = suggest.Request(fresh=taste["fresh"], forgotten=taste["forgotten"])
+    best = suggest.suggest(items, slots, request, random.Random(1))[0]
+    assert [i.id for i in best.items] == [3, 4] and "black shirt hasn't been out in a while" in best.reason
+
+
+def test_ideas_dont_repeat_the_same_pieces():
+    items = [plain(1), plain(2), plain(3), plain(4)]
+    slots = {1: "top", 2: "top", 3: "bottom", 4: "bottom"}
+    ideas = suggest.suggest(items, slots, suggest.Request(count=3), random.Random(1))
+    first, second = ({i.id for i in s.items} for s in ideas[:2])
+    assert not first & second  # two whole different outfits before any piece comes back
+    assert len(ideas) == 3  # and then the closet's other combinations fill in
+
+
+def test_weekdays_lean_to_work_pieces():
+    items = [plain(1, tags=["work"]), plain(2, tags=["everyday"]), plain(3)]
+    slots = {1: "top", 2: "top", 3: "bottom"}
+    for day, top in (("weekday", 1), ("weekend", 2)):
+        best = suggest.suggest(items, slots, suggest.Request(day=day), random.Random(1))[0]
+        assert best.items[0].id == top
+    assert (
+        "Ready for a work day"
+        in suggest.suggest(items, slots, suggest.Request(day="weekday"), random.Random(1))[0].reason
+    )
+
+
+def test_rain_leaves_delicate_pieces_home():
+    suede = plain(3, name="Suede boots", rain_ok=False)
+    items = [plain(1), plain(2), suede, plain(4, name="Rubber boots")]
+    slots = {1: "top", 2: "bottom", 3: "shoes", 4: "shoes"}
+    wet = Weather(city="Tel Aviv", high=16, low=12, rain=80, sky="rainy")
+    ideas = suggest.suggest(items, slots, suggest.Request(weather=wet, count=5), random.Random(1))
+    assert all(suede not in s.items for s in ideas) and "Nothing that minds the rain" in ideas[0].reason
+    # The only dress minds the rain: it still comes, rather than no outfit at all.
+    dress = plain(5, rain_ok=False)
+    assert suggest.suggest([dress], {5: "dress"}, suggest.Request(weather=wet), random.Random(1))
+
+
+def test_a_big_closet_still_finds_the_best_match():
+    tops = [plain(i) for i in range(1, 61)]
+    bottoms = [plain(i) for i in range(100, 160)]
+    slots = {i.id: "top" for i in tops} | {i.id: "bottom" for i in bottoms}
+    request = suggest.Request(count=1, liked={frozenset((60, 159)): 2})  # one pair you saved, out of 3,600
+    best = suggest.suggest(tops + bottoms, slots, request, random.Random(1))[0]
+    assert {i.id for i in best.items} == {60, 159}  # 400 random tries used to miss it most of the time

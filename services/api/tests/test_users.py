@@ -21,6 +21,7 @@ def test_signup_then_see_my_profile(client):
         "theme": "blush",
         "photo_mode": "banner",
         "vibe_cards": True,
+        "weekday_style": True,
         "morning_at": "07:30",
         "time_zone": "Asia/Jerusalem",
         "is_admin": False,

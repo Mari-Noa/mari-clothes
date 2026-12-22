@@ -19,6 +19,8 @@ class User(Base):
     photo_mode: Mapped[str] = mapped_column(String(10), default="banner", server_default="banner")
     # Outfit cards dress for their vibe; off keeps every card in the user's own theme.
     vibe_cards: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # Today's outfits lean towards work pieces on weekdays and away from them at the weekend.
+    weekday_style: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     # The morning outfit notification: when, in the user's own time zone.
     morning_at: Mapped[str] = mapped_column(String(5), default="07:30", server_default="07:30")
     time_zone: Mapped[str] = mapped_column(

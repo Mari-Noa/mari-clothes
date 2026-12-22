@@ -6,6 +6,18 @@ export type Release = { version: string; date?: string; changes: string[] };
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.26',
+    date: '2026-12-22',
+    changes: [
+      'Outfit ideas skip what you wore the last few days, and bring back pieces you forgot about',
+      'Pieces you wore together count as a strong like',
+      "The ideas don't repeat the same top or bottom, so Shuffle gives real choices",
+      "Work pieces on weekdays, relaxed ones at the weekend (Me → Today's outfit)",
+      'Tick "☔ Not for rain" on suede shoes and the like: rainy days leave them home',
+      'Smarter matching that finds the best pairs even in a big closet',
+    ],
+  },
+  {
     version: '1.25',
     date: '2026-12-20',
     changes: ['Each person can keep up to 500 photos, so the Pis never run out of space'],

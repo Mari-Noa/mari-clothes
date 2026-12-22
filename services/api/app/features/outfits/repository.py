@@ -1,7 +1,9 @@
+from datetime import date
+
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.features.closet.models import Item, Section
+from app.features.closet.models import Item, Section, Wear
 from app.features.outfits.models import Outfit, OutfitDislike
 
 
@@ -24,6 +26,11 @@ class OutfitRepository:
     def outfits(self, user_id: int) -> list[Outfit]:
         query = select(Outfit).where(Outfit.user_id == user_id)
         return list(self.db.scalars(query.order_by(Outfit.favorite.desc(), Outfit.id.desc())))
+
+    def wears(self, user_id: int) -> list[tuple[int, date]]:
+        """Every "I wore this" of the user: which item, which day."""
+        rows = self.db.execute(select(Wear.item_id, Wear.worn_on).where(Wear.user_id == user_id))
+        return [(item_id, day) for item_id, day in rows]
 
     def dislikes(self, user_id: int) -> list[OutfitDislike]:
         return list(self.db.scalars(select(OutfitDislike).where(OutfitDislike.user_id == user_id)))
